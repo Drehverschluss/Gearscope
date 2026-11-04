@@ -52,7 +52,16 @@ public interface AccessorySlotSource {
         public String groupTranslationKey(Level level, String groupName) {
             return groupName;
         }
+
+        @Override
+        public List<EquippedAccessory> equippedAccessories(Player player) {
+            return List.of();
+        }
     };
+
+    /** A non-empty functional (not cosmetic) accessory and the translation key of its slot type. */
+    record EquippedAccessory(String slotTranslationKey, ItemStack stack) {
+    }
 
     /**
      * Server side: the ordered list of slot types to show for this player. Must be deterministic.
@@ -97,6 +106,11 @@ public interface AccessorySlotSource {
      * Client side: translation key of a slot group's display name.
      */
     String groupTranslationKey(Level level, String groupName);
+
+    /**
+     * Both sides: every item in the player's functional accessory slots (cosmetic slots excluded), in a stable order.
+     */
+    List<EquippedAccessory> equippedAccessories(Player player);
 
     /**
      * A slot that is never shown, never accepts items and holds nothing. Used to keep slot indices aligned

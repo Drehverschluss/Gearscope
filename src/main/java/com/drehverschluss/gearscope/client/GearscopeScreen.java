@@ -222,6 +222,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
         // Decided every frame, so a config change or more effects than fit above the frame apply right away.
         this.attributePanel.setEffectMode(this.effectMode());
+        this.attributePanel.setResistanceMode(GearscopeClientConfig.RESISTANCE_DISPLAY.get());
         super.render(guiGraphics, mouseX, mouseY, partialTick);
         Slot toggleSlot = this.menu.getCarried().isEmpty() ? this.renderToggleAt(mouseX, mouseY) : null;
         MobEffectInstance hoveredEffect = this.menu.getCarried().isEmpty() ? this.effectTileAt(mouseX, mouseY) : null;

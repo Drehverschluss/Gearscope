@@ -78,9 +78,12 @@ then the strips, then the tabs. Places added by a resource pack come after the b
 | | `box_width`, `box_height` | int | Size of the render box (mouse follow area), centered on the figure. |
 | | `y_offset` | float | Vertical render offset passed to the vanilla entity renderer. |
 | `attributes` | `x1`, `y1`, `x2`, `y2` | int | Attribute panel bounds. |
-| | `list_y` | int | Y where the scrollable list starts. |
+| | `list_y` | int | Y where the scrollable list starts (default 42: below the 14 px tab bar at `y1` 27, plus 1 px). |
 | | `checkbox_size`, `scrollbar_width`, `header_height`, `row_height`, `group_gap`, `icon_size` | int | Attribute list metrics. |
-| | `tab_width`, `tab_height`, `tab_gap` | int | "Attributes" / "Effects" tabs at `x1`, `y1` (effect display `SCROLL_TAB`). |
+| | `tab_width`, `tab_height`, `tab_gap` | int | Tabs at `x1`, `y1` (effect or resistance display `SCROLL_TAB`). The tabs always fill the width from `x1` up to the "Hide unchanged" checkbox. `tab_width` is the minimum width a text tab needs: if the equal share of every tab is at least `tab_width` and every name fits, all tabs show text. |
+| | `tab_order` | string[] | Order of the tabs: `attributes`, `resistances`, `effects` (default in this order). Tabs whose display is not `SCROLL_TAB` are skipped. The same order applies to the "Resistances" and "Effects" groups at the top of the scroll (display `SCROLL_GROUP`). Unknown ids are ignored, missing ones appended at the end (each with a warning). |
+| | `tab_icons` | object | Per tab (`attributes`, `effects`, `resistances`): either `{ "item": "<item id>", "width": <int> }` or `{ "texture": "<texture path>", "width": <int> }`; if both are set, `texture` wins (with a warning in the log). Items are rendered like in the inventory; a potion item without contents is shown as a healing potion so the bottle is colored. Textures are drawn as they are, stretched to `tab_icon_size`. Icons of inactive tabs are dimmed by a translucent parchment-colored layer. When the text tabs do not fit, the active tab shows its icon plus its name and gets the remaining width; the other tabs only show the icon and are `width` wide. With client config `[layout] tabStyle = "ICONS"` all tabs show only the icon and share the width evenly (`width` is not used). Defaults: `minecraft:iron_sword`, `minecraft:potion`, `minecraft:shield`; width 24. |
+| | `tab_icon_size` | int | Size of the icon inside a tab (default 12; it should be at most `tab_height` - 2). |
 | `effects` | `tile_width`, `tile_height`, `tile_gap` | int | Effect tiles above the frame (effect display `TOP`). |
 | | `frame_gap` | int | Space between the frame and the lowest tile row. |
 | | `tile_icon_size` | int | Icon size inside a tile. |

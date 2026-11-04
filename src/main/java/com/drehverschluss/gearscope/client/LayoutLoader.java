@@ -7,6 +7,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.Reader;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -161,6 +163,45 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             readInt(attributes, "attributes", "tab_width", v -> b.attrTabWidth = v, 1);
             readInt(attributes, "attributes", "tab_height", v -> b.attrTabHeight = v, 1);
             readInt(attributes, "attributes", "tab_gap", v -> b.attrTabGap = v, 0);
+            readInt(attributes, "attributes", "tab_icon_size", v -> b.attrTabIconSize = v, 1);
+            readTabOrder(attributes, b);
+            JsonElement tabIcons = attributes != null ? attributes.get("tab_icons") : null;
+            if (tabIcons != null && !tabIcons.isJsonObject()) {
+                warn("attributes.tab_icons", "expected an object");
+            } else if (tabIcons != null) {
+                for (Map.Entry<String, JsonElement> entry : tabIcons.getAsJsonObject().entrySet()) {
+                    String name = "attributes.tab_icons." + entry.getKey();
+                    GearscopeLayout.TabIcon current = b.attrTabIcons.get(entry.getKey());
+                    if (current == null) {
+                        warn(name, "unknown tab (known: " + String.join(", ", b.attrTabIcons.keySet()) + ")");
+                        continue;
+                    }
+                    if (!entry.getValue().isJsonObject()) {
+                        warn(name, "expected an object");
+                        continue;
+                    }
+                    JsonObject tab = entry.getValue().getAsJsonObject();
+                    ResourceLocation[] texture = {current.texture()};
+                    ResourceLocation[] item = {current.item()};
+                    int[] width = {current.width()};
+                    if (tab.has("texture") && tab.has("item")) {
+                        warn(name, "has both \"texture\" and \"item\"; using \"texture\"");
+                    }
+                    if (tab.has("texture")) {
+                        readLocation(tab, name, "texture", v -> {
+                            texture[0] = v;
+                            item[0] = null;
+                        });
+                    } else if (tab.has("item")) {
+                        readLocation(tab, name, "item", v -> {
+                            item[0] = v;
+                            texture[0] = null;
+                        });
+                    }
+                    readInt(tab, name, "width", v -> width[0] = v, 1);
+                    b.attrTabIcons.put(entry.getKey(), new GearscopeLayout.TabIcon(texture[0], item[0], width[0]));
+                }
+            }
 
             JsonObject effects = this.section("effects");
             readInt(effects, "effects", "tile_width", v -> b.effectTileWidth = v, 1);
@@ -182,6 +223,40 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
                 return null;
             }
             return element.getAsJsonObject();
+        }
+
+        /**
+         * attributes.tab_order: unknown or repeated ids are ignored, missing ones are appended in their default order
+         * (each with a warning).
+         */
+        private static void readTabOrder(@Nullable JsonObject section, GearscopeLayout.Builder b) {
+            JsonElement element = section != null ? section.get("tab_order") : null;
+            if (element == null) {
+                return;
+            }
+            if (!element.isJsonArray()) {
+                warn("attributes.tab_order", "expected a list of tab ids");
+                return;
+            }
+            List<String> known = b.attrTabOrder;
+            List<String> order = new ArrayList<>();
+            for (JsonElement entry : element.getAsJsonArray()) {
+                String id = entry.isJsonPrimitive() ? entry.getAsString() : String.valueOf(entry);
+                if (!known.contains(id)) {
+                    Gearscope.LOGGER.warn("{}: attributes.tab_order: unknown tab '{}' ignored (known: {})", LOCATION, id, String.join(", ", known));
+                } else if (order.contains(id)) {
+                    Gearscope.LOGGER.warn("{}: attributes.tab_order: tab '{}' listed twice, the second entry is ignored", LOCATION, id);
+                } else {
+                    order.add(id);
+                }
+            }
+            for (String id : known) {
+                if (!order.contains(id)) {
+                    Gearscope.LOGGER.warn("{}: attributes.tab_order: tab '{}' missing, appended at the end", LOCATION, id);
+                    order.add(id);
+                }
+            }
+            b.attrTabOrder = List.copyOf(order);
         }
 
         private static void readInt(@Nullable JsonObject section, String sectionName, String key, Consumer<Integer> setter, int min) {

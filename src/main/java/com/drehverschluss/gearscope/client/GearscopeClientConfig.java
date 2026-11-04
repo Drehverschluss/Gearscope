@@ -1,5 +1,7 @@
 package com.drehverschluss.gearscope.client;
 
+import com.drehverschluss.gearscope.client.resistances.AttributesInResists;
+import com.drehverschluss.gearscope.client.resistances.ResistanceDisplayMode;
 import java.util.ArrayList;
 import java.util.List;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -12,6 +14,11 @@ public final class GearscopeClientConfig {
     public static final ModConfigSpec.BooleanValue AUTO_SCALE;
     public static final ModConfigSpec.BooleanValue CLOSE_CONTAINERS_WITH_KEY;
     public static final ModConfigSpec.EnumValue<EffectDisplayMode> EFFECT_DISPLAY;
+    public static final ModConfigSpec.EnumValue<TabStyle> TAB_STYLE;
+    public static final ModConfigSpec.EnumValue<ResistanceDisplayMode> RESISTANCE_DISPLAY;
+    public static final ModConfigSpec.BooleanValue RESISTANCE_SHOW_ZERO;
+    public static final ModConfigSpec.BooleanValue RESISTANCE_SHOW_ALL_SCHOOLS;
+    public static final ModConfigSpec.EnumValue<AttributesInResists> ATTRIBUTES_IN_RESISTS;
     public static final ModConfigSpec.BooleanValue HIDE_UNCHANGED;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> COLLAPSED_GROUPS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_ATTRIBUTES;
@@ -28,6 +35,16 @@ public final class GearscopeClientConfig {
                         "vanilla inventory key does. Useful if Gearscope is bound to E and the vanilla inventory to another key.")
                 .define("closeContainersWithKey", false);
         builder.pop();
+        builder.comment("Layout of the Gearscope screen").push("layout");
+        TAB_STYLE = builder
+                .comment("Tabs at the top of the attribute scroll (Attributes / Resists / Effects, order set in layout.json);",
+                        "they always fill the scroll width:",
+                        "AUTO  - text if all tabs fit as text; otherwise the active tab shows icon and name, the others only",
+                        "        their icon (name on hover).",
+                        "TEXT  - always text (shortened with \"...\" if needed).",
+                        "ICONS - always only icons (set per tab in layout.json), spread evenly over the width.")
+                .defineEnum("tabStyle", TabStyle.AUTO);
+        builder.pop();
         builder.comment("Active effects (potions, buffs) on the Gearscope screen").push("effects");
         EFFECT_DISPLAY = builder
                 .comment("TOP          - row of effect tiles above the Gearscope frame. If there is not enough room",
@@ -36,6 +53,32 @@ public final class GearscopeClientConfig {
                         "SCROLL_TAB   - two tabs at the top of the attribute scroll: \"Attributes\" and \"Effects\".",
                         "OFF          - no effect display.")
                 .defineEnum("display", EffectDisplayMode.SCROLL_TAB);
+        builder.pop();
+        builder.comment("Damage reductions (Apotheosis affixes and gems, Spell Power resistance, ...) on the Gearscope screen.",
+                "Which damage types and sources are shown is set in assets/gearscope/gearscope/resistances.json.").push("resistances");
+        RESISTANCE_DISPLAY = builder
+                .comment("SCROLL_TAB   - a \"Resists\" tab next to \"Attributes\" (and \"Effects\") at the top of the attribute",
+                        "               scroll.",
+                        "SCROLL_GROUP - a \"Resistances\" group at the top of the attribute scroll (next to \"Effects\", if",
+                        "               the effects are shown as a group).",
+                        "OFF          - no resistance display.",
+                        "The order of the tabs and of these groups is set by attributes.tab_order in layout.json",
+                        "(default: Attributes, Resists, Effects).")
+                .translation("gearscope.configuration.resistanceDisplay")
+                .defineEnum("display", ResistanceDisplayMode.SCROLL_TAB);
+        RESISTANCE_SHOW_ZERO = builder
+                .comment("Also show damage types with 0 % reduction")
+                .define("showZero", false);
+        RESISTANCE_SHOW_ALL_SCHOOLS = builder
+                .comment("Always list every entry of a group (e.g. the spell schools) separately, and always show sub rows",
+                        "even if their value equals the parent row")
+                .define("showAllSchools", false);
+        ATTRIBUTES_IN_RESISTS = builder
+                .comment("MOVE - attributes used as resistance sources (see resistances.json) are only shown in the",
+                        "       resistance display, not in the attribute list.",
+                        "COPY - shown in both places.",
+                        "OFF  - only in the attribute list (their values still count in the resistance totals).")
+                .defineEnum("attributesInResists", AttributesInResists.COPY);
         builder.pop();
         builder.comment("Attribute list on the Gearscope screen").push("attributes");
         HIDE_UNCHANGED = builder

@@ -9,8 +9,11 @@ import com.drehverschluss.gearscope.client.GuiScaleOverride;
 import com.drehverschluss.gearscope.client.LayoutLoader;
 import com.drehverschluss.gearscope.client.SlotPlacesLoader;
 import com.drehverschluss.gearscope.client.attributes.AttributeGroupsLoader;
+import com.drehverschluss.gearscope.client.resistances.Resistances;
+import com.drehverschluss.gearscope.client.resistances.ResistancesLoader;
 import com.drehverschluss.gearscope.compat.accessories.AccessoriesCompat;
 import com.drehverschluss.gearscope.compat.accessorify.AccessorifyCompat;
+import com.drehverschluss.gearscope.compat.apotheosis.ApotheosisCompat;
 import com.drehverschluss.gearscope.compat.apothic.ApothicCompat;
 import com.drehverschluss.gearscope.compat.betterparty.BetterPartyCompat;
 import com.drehverschluss.gearscope.compat.polymorph.PolymorphCompat;
@@ -30,6 +33,7 @@ import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 @Mod(value = Gearscope.MODID, dist = Dist.CLIENT)
 public class GearscopeClient {
@@ -57,6 +61,9 @@ public class GearscopeClient {
         if (ModList.get().isLoaded(AccessorifyCompat.MOD_ID) && ModList.get().isLoaded(AccessoriesCompat.MOD_ID)) {
             AccessorifyCompat.initClient();
         }
+        if (ModList.get().isLoaded(ApotheosisCompat.MOD_ID)) {
+            ApotheosisCompat.initClient();
+        }
 
         modEventBus.addListener(GearscopeKeyMappings::register);
         modEventBus.addListener(GearscopeClient::onRegisterMenuScreens);
@@ -72,6 +79,7 @@ public class GearscopeClient {
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onScreenOpening);
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onClientTick);
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> Resistances.invalidate());
     }
 
     private static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -89,5 +97,6 @@ public class GearscopeClient {
         event.registerReloadListener(new LayoutLoader());
         event.registerReloadListener(new SlotPlacesLoader());
         event.registerReloadListener(new AttributeGroupsLoader());
+        event.registerReloadListener(new ResistancesLoader());
     }
 }

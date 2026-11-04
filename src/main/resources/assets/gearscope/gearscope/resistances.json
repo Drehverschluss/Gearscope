@@ -1,0 +1,23 @@
+{
+  "accessory_slots": "info",
+  "rows": [
+    { "id": "physical", "damage_type": "minecraft:player_attack", "order": 10 },
+    { "id": "projectile", "damage_type": "minecraft:arrow", "order": 20 },
+    { "id": "fire", "damage_type": "minecraft:on_fire", "order": 30 },
+    { "id": "explosion", "damage_type": "minecraft:explosion", "order": 40 },
+    { "id": "lightning", "damage_type": "minecraft:lightning_bolt", "order": 50 },
+    { "id": "fall", "damage_type": "minecraft:fall", "order": 60 },
+    { "id": "magic", "damage_type": "minecraft:magic", "order": 70 },
+    { "id": "spells", "group": true, "order": 75 },
+    { "id": "arcane", "parent": "spells", "damage_type": "spell_power:arcane", "order": 76 },
+    { "id": "spell_fire", "parent": "spells", "damage_type": "spell_power:fire", "order": 77 },
+    { "id": "frost", "parent": "spells", "damage_type": "spell_power:frost", "order": 78 },
+    { "id": "soul", "parent": "spells", "damage_type": "spell_power:soul", "order": 79 },
+    { "id": "spell_lightning", "parent": "spells", "damage_type": "spell_power:lightning", "order": 80 }
+  ],
+  "attribute_sources": [
+    { "attribute": "spell_power:resistance.generic", "type": "spell_power_resistance" },
+    { "attribute": "minecraft:generic.fall_damage_multiplier", "type": "multiplier", "damage_tag": "minecraft:is_fall" },
+    { "attribute": "spell_engine:damage_taken", "type": "spell_engine_damage_taken" }
+  ]
+}

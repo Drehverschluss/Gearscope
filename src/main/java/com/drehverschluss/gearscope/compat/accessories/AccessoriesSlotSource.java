@@ -192,6 +192,29 @@ final class AccessoriesSlotSource implements AccessorySlotSource {
         return SlotGroupLoader.getGroup(level, groupName).map(SlotGroup::translation).orElse(groupName);
     }
 
+    @Override
+    public List<EquippedAccessory> equippedAccessories(Player player) {
+        AccessoriesCapability capability = AccessoriesCapability.get(player);
+        if (capability == null) {
+            return List.of();
+        }
+        List<Map.Entry<String, AccessoriesContainer>> containers = new ArrayList<>(capability.getContainers().entrySet());
+        containers.sort(Map.Entry.comparingByKey());
+        List<EquippedAccessory> result = new ArrayList<>();
+        for (Map.Entry<String, AccessoriesContainer> entry : containers) {
+            AccessoriesContainer container = entry.getValue();
+            SlotType slotType = container.slotType();
+            String translationKey = slotType != null ? slotType.translation() : entry.getKey();
+            for (int i = 0; i < container.getAccessories().getContainerSize(); i++) {
+                ItemStack stack = container.getAccessories().getItem(i);
+                if (!stack.isEmpty()) {
+                    result.add(new EquippedAccessory(translationKey, stack));
+                }
+            }
+        }
+        return result;
+    }
+
     /**
      * Whether no functional or cosmetic slot of this container holds an item. Unused slot types stay visible
      * while they hold something, so an item placed there (e.g. by a command) can always be taken out.

@@ -45,7 +45,7 @@ them, Gearscope turns cosmetic armor off and logs it once instead of crashing.
 ## Installation
 
 1. Install NeoForge `21.1` for Minecraft `1.21.1`.
-2. Put `gearscope-0.2.0.jar` into the `mods` folder of the **server and of every client**.
+2. Put `gearscope-0.3.0.jar` into the `mods` folder of the **server and of every client**.
 3. Bind *Open Gearscope* in the controls.
 4. Optional: install any of the mods below; Gearscope picks them up automatically.
 
@@ -61,9 +61,12 @@ them, Gearscope turns cosmetic armor off and logs it once instead of crashing.
 | Quark | `4.1-488` | optional |
 | Accessorify | `2.4.0-beta.5` | optional |
 | Better Party | `1.1.7` | optional |
+| Apotheosis | `1.21.1-8.9.0` | optional (damage reduction affixes and gems in the resistance display) |
+| Spell Power | `1.6.0+1.21.1` | optional (spell resistance and spell schools in the resistance display) |
+| Spell Engine | `1.10.9+1.21.1` | optional ("Damage Taken" in the resistance display) |
 
-All integrations are `compileOnly` at build time and only loaded when the mod is installed. Without them, the
-corresponding feature is simply not there.
+All integrations are `compileOnly` at build time (Spell Power and Spell Engine are only reached via reflection) and
+only loaded when the mod is installed. Without them, the corresponding feature is simply not there.
 
 ## What it does
 
@@ -113,6 +116,30 @@ same effects as in the vanilla inventory are listed, in the same order. If a res
   off the tiles.
 - `OFF`: no effect display.
 
+### Resistances
+
+The total damage reduction per damage type: Physical, Projectile, Fire (Burning), Explosion, Lightning, Fall, Magic
+and, with Spell Power, Spells. The spell schools (Arcane, Fire, Frost, Soul, Lightning) are combined into one "Spells"
+row and only listed separately when their values differ.
+
+- Computed on the client exactly like the server applies it: a test damage source per damage type is checked against
+  every source, and the reductions multiply (10 % + 8 % + 5 % = 21.3 %, not 23 %).
+- Sources: **Apotheosis** damage reduction affixes and gems on the items in hand and armor slots (custom affixes of
+  that type from any datapack are found automatically), **Spell Power**'s spell resistance, the vanilla **fall damage
+  multiplier** and **Spell Engine**'s "Damage Taken". Without these mods, the rows just show what exists.
+- Apotheosis reductions on items in accessory slots have no effect (Apotheosis only looks at hands and armor);
+  they are listed in grey in the tooltip.
+- Hovering a row shows what it covers, every source with its share, how they combine and, for item sources, that
+  damage bypassing invulnerability or enchantments (void, `/kill`) is not reduced.
+- Updates live when equipment or attributes change.
+
+Display modes (client config `[resistances] display`): `SCROLL_TAB` (default), a "Resists" tab between "Attributes"
+and "Effects", without a counter (resistances are lasting values like attributes); `SCROLL_GROUP`, a collapsible
+"Resistances" group at the top of the scroll (above "Effects" if that is a group too); `OFF`. The order of the tabs
+and of these groups is `attributes.tab_order` in `layout.json`. The tabs always fill the scroll width; if they do not
+fit as text, the active tab shows icon and name and the others only their icon (sword, shield, potion; name on
+hover). Rows and sources are data-driven, see [docs/resistances.md](docs/resistances.md).
+
 ### Small windows
 
 Gearscope needs a 480×270 GUI area. If that does not fit at the current GUI scale (e.g. GUI scale 4 in a 1080p
@@ -128,6 +155,11 @@ Client config `config/gearscope-client.toml`:
 | `screen` | `autoScale` | Temporarily lower the GUI scale if the screen does not fit (default `true`) |
 | `screen` | `closeContainersWithKey` | The Gearscope key also closes other container screens (chests, furnaces, backpacks ...), like the vanilla inventory key; not while a text field has focus and not in the creative inventory. Useful if Gearscope is bound to E and the vanilla inventory to another key (default `false`) |
 | `effects` | `display` | Where active effects are shown: `SCROLL_TAB` (default), `SCROLL_GROUP`, `TOP` (falls back to `SCROLL_TAB` without room above the frame) or `OFF`; applies right away |
+| `layout` | `tabStyle` | Tabs at the top of the scroll (always full width): `AUTO` (default, text if all tabs fit, otherwise the active tab shows icon and name, the others only their icon), `TEXT` or `ICONS` (only icons, spread evenly) |
+| `resistances` | `display` | Where the damage reductions are shown: `SCROLL_TAB` (default), `SCROLL_GROUP` or `OFF` |
+| `resistances` | `showZero` | Also show damage types with 0 % (default `false`) |
+| `resistances` | `showAllSchools` | Always list every entry of a group (e.g. the spell schools) separately and always show sub rows (default `false`) |
+| `resistances` | `attributesInResists` | Attributes that are resistance sources: `MOVE` (only in the resistance display), `COPY` (default, both places) or `OFF` (only in the attribute list, still counted) |
 | `attributes` | `hideUnchanged` | Only show attributes whose value differs from the base value (also the checkbox on the scroll) |
 | `attributes` | `collapsedGroups` | Collapsed attribute groups (group ids, also set by clicking a group header) |
 | `attributes` | `hiddenAttributes` | Attributes that are never shown: `minecraft:generic.luck`, `some_mod:*`, `!some_mod:visible_one`. With Apothic Attributes, its "Hidden Attributes" list applies in addition |
@@ -148,8 +180,9 @@ rebuilt with the new values).
 | `assets/gearscope/gearscope/layout.json` | Position of every area, slot and button. Missing entries keep their default. Full reference: [docs/layout.md](docs/layout.md) |
 | `assets/gearscope/gearscope/slot_places.json` | Which Accessories slot type goes to which named place, e.g. `"ring": ["body_left_mid", "body_right_mid"]`. Slots without a free place go to the tabs. All place names and positions (four body rows: `*_top`, `*_mid`, `*_waist`, `*_low`, each with `*_outer_*` columns) are listed in [docs/layout.md](docs/layout.md) |
 | `assets/<namespace>/gearscope/attribute_groups.json` | Which attribute belongs to which group, e.g. `{ "groups": [ { "id": "offense", "order": 10, "attributes": ["minecraft:generic.attack_damage", "some_mod:*"] } ] }`. Files from all namespaces and packs are merged, so a pack only adds its own entries |
+| `assets/gearscope/gearscope/resistances.json` | Rows of the resistance display (damage type per row, groups such as "Spells", sub rows), attribute sources and how accessory slots are treated. Full reference: [docs/resistances.md](docs/resistances.md) |
 
-The background, slot frames and tab icon are normal textures under `assets/gearscope/textures/gui/`.
+The background, slot frames, tab icons and tab sprites are normal textures under `assets/gearscope/textures/gui/`.
 
 ## Mod compatibility
 
@@ -177,6 +210,7 @@ The background, slot frames and tab icon are normal textures under `assets/gears
   closing the container returns to Gearscope.
 - **Better Party**: its party button appears next to the cosmetic button (following Better Party's "inventory
   button" setting and icon choice) and opens the party screen; closing it returns to Gearscope.
+- **Apotheosis**, **Spell Power**, **Spell Engine**: resistance sources, see [Resistances](#resistances).
 
 ## Project layout
 
@@ -188,15 +222,16 @@ The background, slot frames and tab icon are normal textures under `assets/gears
 | `network` | Payloads and their registration |
 | `client` | Screen, key binding, config, GUI scale override, layout and slot place loaders, style |
 | `client.attributes` | Attribute list, groups loader, icon handling, fallback tooltip |
-| `compat.*` | Optional integrations (Accessories, Accessorify, Apothic Attributes, Better Party, JEI, Polymorph, Quark, Sophisticated Backpacks, Inventory Sorter); only loaded when the mod is installed |
+| `client.resistances` | Resistance calculation, `resistances.json` loader, Spell Power bridge (reflection) |
+| `compat.*` | Optional integrations (Accessories, Accessorify, Apotheosis, Apothic Attributes, Better Party, JEI, Polymorph, Quark, Sophisticated Backpacks, Inventory Sorter); only loaded when the mod is installed |
 
 ## Development
 
 Requires Java 21.
 
 - The optional mods are compiled against from the Modrinth Maven (`maven.modrinth:*`), the BlameJared Maven (JEI
-  API) and the Sinytra Maven (Forgified Fabric API base, needed by the Accessories API). No local jars are needed to
-  build.
+  API), the Shadows of Fire Maven (Apotheosis, Placebo) and the Sinytra Maven (Forgified Fabric API base, needed by
+  the Accessories API). No local jars are needed to build.
 - For the dev runs, every jar in `libs/test/` (git-ignored) is added via `localRuntime`, so `runClient` and
   `runServer` behave like the target modpack. Put the mod jars you want to test with there.
 
@@ -220,6 +255,10 @@ Requires Java 21.
    middle-click sorting.
 7. Remove the optional jars from `libs/test/`: client and server still start and the screen works.
 8. `runServer` and connect with `runClient` (multiplayer, `localhost`).
+9. Resistances: give armor a damage reduction affix (Apotheosis: hold the item, `/apoth set_rarity apotheosis:rare`,
+   then `/apoth affix apply apotheosis:armor/dmg_reduction/runed 1`) and compare `/damage @s 10 minecraft:magic`
+   with the shown value; `/attribute @s spell_power:resistance.generic base set 10` changes Magic/spell rows. Note
+   that `/damage ... minecraft:fall` skips the fall damage multiplier (it only applies to real falls).
 
 ## License and credits
 

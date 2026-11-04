@@ -18,6 +18,19 @@ public final class GearscopeLayout {
     public record Place(String name, int x, int y) {
     }
 
+    /**
+     * Tab icon: a texture (drawn tinted in the tab's text color) or, if {@code texture} is null, an item; plus the width
+     * of the tab while it only shows its icon.
+     */
+    public record TabIcon(@Nullable ResourceLocation texture, @Nullable ResourceLocation item, int width) {
+    }
+
+    public static final String TAB_ATTRIBUTES = "attributes";
+    public static final String TAB_EFFECTS = "effects";
+    public static final String TAB_RESISTANCES = "resistances";
+    /** Width of a tab that only shows its icon. */
+    public static final int DEFAULT_TAB_ICON_WIDTH = 24;
+
     /** Mutable values used to build a layout; starts with the defaults. */
     public static final class Builder {
         public int screenWidth = 480;
@@ -89,7 +102,7 @@ public final class GearscopeLayout {
         public int scrollY1 = 27;
         public int scrollX2 = 449;
         public int scrollY2 = 233;
-        public int attrListY = 40;
+        public int attrListY = 42;
         public int attrCheckboxSize = 8;
         public int attrScrollbarWidth = 3;
         public int attrHeaderHeight = 11;
@@ -98,8 +111,13 @@ public final class GearscopeLayout {
         public int attrIconSize = 9;
         // Attributes/Effects tabs replacing the scroll title (effect display SCROLL_TAB), left aligned at x1.
         public int attrTabWidth = 60;
-        public int attrTabHeight = 12;
+        public int attrTabHeight = 14;
         public int attrTabGap = 2;
+        // Item icons for the tabs when they do not fit as text (or tabStyle ICONS); key = tab id.
+        public final LinkedHashMap<String, TabIcon> attrTabIcons = new LinkedHashMap<>();
+        public int attrTabIconSize = 12;
+        // Order of the tabs (and of the Effects / Resistances groups at the top of the scroll); always all three ids.
+        public List<String> attrTabOrder = List.of(TAB_ATTRIBUTES, TAB_RESISTANCES, TAB_EFFECTS);
         // Effect tiles above the frame (effect display TOP) and effect rows in the Effects tab.
         public int effectTileWidth = 25;
         public int effectTileHeight = 28;
@@ -133,6 +151,10 @@ public final class GearscopeLayout {
             this.places.put("strip_right_4", new int[] {256, 78});
             this.places.put("strip_right_5", new int[] {256, 96});
             this.places.put("strip_right_6", new int[] {256, 114});
+
+            this.attrTabIcons.put(TAB_ATTRIBUTES, new TabIcon(null, ResourceLocation.withDefaultNamespace("iron_sword"), DEFAULT_TAB_ICON_WIDTH));
+            this.attrTabIcons.put(TAB_EFFECTS, new TabIcon(null, ResourceLocation.withDefaultNamespace("potion"), DEFAULT_TAB_ICON_WIDTH));
+            this.attrTabIcons.put(TAB_RESISTANCES, new TabIcon(null, ResourceLocation.withDefaultNamespace("shield"), DEFAULT_TAB_ICON_WIDTH));
         }
 
         public GearscopeLayout build() {
@@ -222,6 +244,9 @@ public final class GearscopeLayout {
     public final int attrTabWidth;
     public final int attrTabHeight;
     public final int attrTabGap;
+    public final Map<String, TabIcon> attrTabIcons;
+    public final int attrTabIconSize;
+    public final List<String> attrTabOrder;
     public final int effectTileWidth;
     public final int effectTileHeight;
     public final int effectTileGap;
@@ -308,6 +333,9 @@ public final class GearscopeLayout {
         this.attrTabWidth = b.attrTabWidth;
         this.attrTabHeight = b.attrTabHeight;
         this.attrTabGap = b.attrTabGap;
+        this.attrTabIcons = Map.copyOf(b.attrTabIcons);
+        this.attrTabIconSize = b.attrTabIconSize;
+        this.attrTabOrder = List.copyOf(b.attrTabOrder);
         this.effectTileWidth = b.effectTileWidth;
         this.effectTileHeight = b.effectTileHeight;
         this.effectTileGap = b.effectTileGap;
