@@ -12,8 +12,8 @@
 
 🛡️ **See your whole hero at a glance.** Gearscope is a NeoForge mod for Minecraft 1.21.1 (Java 21) that adds a
 classic RPG character screen next to the vanilla inventory: your character on a pedestal, armor and accessories
-placed where they belong, your full inventory with 2×2 crafting, and every attribute you have, grouped on a
-parchment scroll and updated live while you change your gear.
+placed where they belong, your full inventory with 2×2 crafting, and every attribute, active effect and damage
+resistance you have, laid out on a parchment scroll and updated live while you change your gear.
 
 > **Client & Server required.** Gearscope is a real container screen, so it has to be installed on the server and
 > on every client.
@@ -107,8 +107,8 @@ same effects as in the vanilla inventory are listed, in the same order. If a res
 `<effect translation key>.desc` entry, the tooltip shows it as description. Display modes (client config
 `[effects] display`):
 
-- `SCROLL_TAB` (default): "Attributes" and "Effects" tabs at the top of the scroll; the Effects tab shows the number
-  of active effects. The selected tab is remembered while the game runs.
+- `SCROLL_TAB` (default): an "Effects" tab next to "Attributes" (and "Resists") at the top of the scroll; it shows
+  the number of active effects. The selected tab is remembered while the game runs.
 - `SCROLL_GROUP`: an "Effects" group above the attribute groups, collapsible like the others ("hide unchanged" does
   not apply to it).
 - `TOP`: a row of tiles centered above the frame, wrapping into more rows (growing upwards). If there is not enough
@@ -133,8 +133,8 @@ row and only listed separately when their values differ.
   damage bypassing invulnerability or enchantments (void, `/kill`) is not reduced.
 - Spell schools come from the tag `spell_power:all`, so add-on schools (e.g. Water, Earth, Air, Nature from More RPG
   Library) appear automatically.
-- Every row has an icon: the matching attribute icon from attribute icon resource packs (same as in the attribute
-  list), otherwise a texture or an item. Display-only items are drawn without rarity backgrounds from mods like
+- Rows get an icon: the matching attribute icon from attribute icon resource packs (same as in the attribute list),
+  otherwise a texture or an item. Display-only items are drawn without rarity backgrounds from mods like
   RarityCore.
 - Updates live when equipment or attributes change.
 
@@ -185,9 +185,10 @@ rebuilt with the new values).
 | `assets/gearscope/gearscope/layout.json` | Position of every area, slot and button. Missing entries keep their default. Full reference: [docs/layout.md](docs/layout.md) |
 | `assets/gearscope/gearscope/slot_places.json` | Which Accessories slot type goes to which named place, e.g. `"ring": ["body_left_mid", "body_right_mid"]`. Slots without a free place go to the tabs. All place names and positions (four body rows: `*_top`, `*_mid`, `*_waist`, `*_low`, each with `*_outer_*` columns) are listed in [docs/layout.md](docs/layout.md) |
 | `assets/<namespace>/gearscope/attribute_groups.json` | Which attribute belongs to which group, e.g. `{ "groups": [ { "id": "offense", "order": 10, "attributes": ["minecraft:generic.attack_damage", "some_mod:*"] } ] }`. Files from all namespaces and packs are merged, so a pack only adds its own entries |
-| `assets/gearscope/gearscope/resistances.json` | Rows of the resistance display (damage type per row, groups such as "Spells", sub rows), attribute sources and how accessory slots are treated. Full reference: [docs/resistances.md](docs/resistances.md) |
+| `assets/gearscope/gearscope/resistances.json` | Rows of the resistance display (damage type per row, groups such as "Spells" incl. members taken from a damage type tag, sub rows, icons), attribute sources and how accessory slots are treated. Full reference: [docs/resistances.md](docs/resistances.md) |
 
-The background, slot frames, tab icons and tab sprites are normal textures under `assets/gearscope/textures/gui/`.
+The background, slot frames and the fallback icon of accessory tabs are normal textures under
+`assets/gearscope/textures/gui/`.
 
 ## Mod compatibility
 
@@ -262,7 +263,8 @@ Requires Java 21.
 8. `runServer` and connect with `runClient` (multiplayer, `localhost`).
 9. Resistances: give armor a damage reduction affix (Apotheosis: hold the item, `/apoth set_rarity apotheosis:rare`,
    then `/apoth affix apply apotheosis:armor/dmg_reduction/runed 1`) and compare `/damage @s 10 minecraft:magic`
-   with the shown value; `/attribute @s spell_power:resistance.generic base set 10` changes Magic/spell rows. Note
+   with the shown value; `/attribute @s spell_power:resistance.generic base set 10` changes the Spells row (not
+   Magic: `minecraft:magic` is not in `c:is_magic`). Note
    that `/damage ... minecraft:fall` skips the fall damage multiplier (it only applies to real falls). A world datapack
    that adds a damage type to `spell_power:all` (e.g. `spell_power:blood`) shows up as an extra school under Spells.
 
