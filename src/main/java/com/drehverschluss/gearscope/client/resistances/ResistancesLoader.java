@@ -127,12 +127,74 @@ public final class ResistancesLoader extends SimplePreparableReloadListener<Resi
             }
             String name = string(row, "name");
             String description = string(row, "description");
+            ResistanceDefinitions.Icon icon = parseIcon(row, entry);
+            ResourceLocation childrenFromTag = null;
+            List<ResourceLocation> exclude = List.of();
+            if (row.has("children_from_tag") || row.has("exclude")) {
+                if (!group) {
+                    warn(entry, "\"children_from_tag\" and \"exclude\" only work on groups; ignored");
+                } else {
+                    if (row.has("children_from_tag")) {
+                        childrenFromTag = location(row, "children_from_tag");
+                        if (childrenFromTag == null) {
+                            warn(entry, "invalid \"children_from_tag\"");
+                        }
+                    }
+                    exclude = locations(row, "exclude", entry);
+                }
+            }
             rows.add(new ResistanceDefinitions.RowDefinition(id, damageType, order, parent,
                     name != null ? name : ResistanceDefinitions.defaultNameKey(id),
-                    description != null ? description : ResistanceDefinitions.defaultNameKey(id) + ".desc", group));
+                    description != null ? description : ResistanceDefinitions.defaultNameKey(id) + ".desc", group, icon, childrenFromTag,
+                    exclude, null));
         }
         rows.sort(Comparator.comparingInt(ResistanceDefinitions.RowDefinition::order));
         return List.copyOf(rows);
+    }
+
+    /** "icon": { "attribute": id, "texture": path, "item": id }, every key optional. */
+    @Nullable
+    private static ResistanceDefinitions.Icon parseIcon(JsonObject row, String entry) {
+        if (!row.has("icon")) {
+            return null;
+        }
+        if (!row.get("icon").isJsonObject()) {
+            warn(entry + ".icon", "expected an object with \"attribute\", \"texture\" and/or \"item\"");
+            return null;
+        }
+        JsonObject icon = row.getAsJsonObject("icon");
+        ResourceLocation[] values = new ResourceLocation[3];
+        String[] keys = {"attribute", "texture", "item"};
+        for (int k = 0; k < keys.length; k++) {
+            if (icon.has(keys[k])) {
+                values[k] = location(icon, keys[k]);
+                if (values[k] == null) {
+                    warn(entry + ".icon." + keys[k], "invalid id");
+                }
+            }
+        }
+        return values[0] == null && values[1] == null && values[2] == null ? null : new ResistanceDefinitions.Icon(values[0], values[1], values[2]);
+    }
+
+    private static List<ResourceLocation> locations(JsonObject object, String key, String entry) {
+        JsonElement element = object.get(key);
+        if (element == null) {
+            return List.of();
+        }
+        if (!element.isJsonArray()) {
+            warn(entry + "." + key, "expected a list of ids");
+            return List.of();
+        }
+        List<ResourceLocation> result = new ArrayList<>();
+        for (JsonElement value : element.getAsJsonArray()) {
+            ResourceLocation id = value.isJsonPrimitive() ? ResourceLocation.tryParse(value.getAsString()) : null;
+            if (id != null) {
+                result.add(id);
+            } else {
+                warn(entry + "." + key, "invalid id " + value);
+            }
+        }
+        return List.copyOf(result);
     }
 
     private static List<ResistanceDefinitions.AttributeSource> parseSources(JsonArray array) {

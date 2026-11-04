@@ -77,8 +77,43 @@ its affixes and gems to the hand and armor slots, not to accessory slots.
 | `parent` | string | no | Id of a group or of another row. Below a group: a member of the group (see below). Below a normal row: a sub row, shown indented below it and only if its value differs from the parent's (or `showAllSchools = true`); a visible sub row always brings its parent row along, even at 0 %. |
 | `name` | string | no | Translation key of the name (default `gearscope.resist.<id>`). |
 | `description` | string | no | Translation key of the description in the tooltip (default `gearscope.resist.<id>.desc`). |
+| `icon` | object | no | Icon in front of the name, see [Icons](#icons). |
+| `children_from_tag` | tag id | no | Groups only: every damage type in this tag becomes a member automatically, see below. |
+| `exclude` | id[] | no | Groups only: damage types that `children_from_tag` never adds. |
 
 Rows without any source are hidden unless `showZero = true`.
+
+#### Icons
+
+`"icon": { "attribute": "<attribute id>", "texture": "<ns>:textures/...png", "item": "<item id>" }`, every key
+optional. They are tried in this order, the first one that exists is used:
+
+1. `attribute`: the attribute's icon exactly like in the attribute list: the texture
+   `<ns>:textures/attribute_icon/<path>.png` from an attribute icon resource pack, otherwise the icon glyph such a
+   pack puts in front of the attribute's name.
+2. `texture`: any texture, drawn at the attribute icon size.
+3. `item`: an item (a potion without contents is drawn as a harming potion).
+
+If none exists (mod or resource pack not installed), the row has no icon; nothing is logged. A member of a group
+without an own icon uses the group's icon. Icons are drawn like attribute icons (same size, sub rows indented).
+
+#### Automatic members (`children_from_tag`)
+
+A group with `children_from_tag` gets a member for every damage type in that tag that is not already a row of
+resistances.json and not listed in `exclude`. They follow the listed members, sorted by name, and are updated when the
+tags change (`/reload`, joining a server). An automatic member gets:
+
+- id: the damage type's path (`spell_power:water` -> `water`); if a row with that id exists or the path is one of
+  Gearscope's own top-level rows (e.g. `fire`, `lightning`): `spell_<path>` for Spell Power damage types (the ids of
+  the built-in `spell_fire` / `spell_lightning`), otherwise `<namespace>_<path>`;
+- name: `gearscope.resist.<id>`; otherwise Spell Power's attribute name of that school without the generic "Spell
+  Power" part ("Water Spell Power" -> "Water", "Wasser-Zauberkraft" -> "Wasser"); otherwise the path, capitalized;
+- description: `gearscope.resist.<id>.desc`, otherwise `gearscope.resist.school.desc` ("Reduces damage from %s spells.");
+- icon: attribute `<damage type id>`, texture `<ns>:textures/mob_effect/<path>.png`, otherwise the group's icon.
+
+The default `spells` group uses `"children_from_tag": "spell_power:all"` with `"exclude": ["spell_power:healing",
+"spell_power:generic"]`, so schools of add-ons such as More RPG Library (water, earth, air, nature) show up
+automatically. Gearscope ships names and descriptions for water, earth, air and nature.
 
 #### Groups
 
@@ -109,17 +144,17 @@ Example, a pack's own group:
 
 Default rows:
 
-| Id | Damage type | Notes |
-|---|---|---|
-| `physical` | `minecraft:player_attack` | Counts as physical for Apotheosis (`neoforge:is_physical`). |
-| `projectile` | `minecraft:arrow` | Physical and projectile. |
-| `fire` | `minecraft:on_fire` | Burning; spell fire is not `minecraft:is_fire`. |
-| `explosion` | `minecraft:explosion` | |
-| `lightning` | `minecraft:lightning_bolt` | |
-| `fall` | `minecraft:fall` | Fall also counts as physical for Apotheosis. |
-| `magic` | `minecraft:magic` | `neoforge:is_magic` (Apotheosis "Magic"). Not in `c:is_magic`, so Spell Power's resistance does not apply to it. |
-| `spells` | group | The spell schools (Spell Power installed): combined into one "Spells" row, listed separately when their values differ. |
-| `arcane`, `spell_fire`, `frost`, `soul`, `spell_lightning` | `spell_power:*` | Members of `spells`. |
+| Id | Damage type | Icon (attribute, otherwise texture / item) | Notes |
+|---|---|---|---|
+| `physical` | `minecraft:player_attack` | `minecraft:generic.armor` / iron sword | Counts as physical for Apotheosis (`neoforge:is_physical`). |
+| `projectile` | `minecraft:arrow` | `apothic_attributes:projectile_damage` / arrow | Physical and projectile. |
+| `fire` | `minecraft:on_fire` | `apothic_attributes:fire_damage` / blaze powder | Burning; spell fire is not `minecraft:is_fire`. |
+| `explosion` | `minecraft:explosion` | TNT | |
+| `lightning` | `minecraft:lightning_bolt` | `spell_power:lightning` / lightning rod | |
+| `fall` | `minecraft:fall` | `minecraft:generic.fall_damage_multiplier` / feather | Fall also counts as physical for Apotheosis. |
+| `magic` | `minecraft:magic` | harming potion | `neoforge:is_magic` (Apotheosis "Magic"). Not in `c:is_magic`, so Spell Power's resistance does not apply to it. |
+| `spells` | group | `spell_power:resistance.generic` / `spell_power:textures/mob_effect/generic.png` | The spell schools (Spell Power installed): combined into one "Spells" row, listed separately when their values differ. Members from `spell_power:all`. |
+| `arcane`, `spell_fire`, `frost`, `soul`, `spell_lightning` | `spell_power:*` | `spell_power:<school>` / `spell_power:textures/mob_effect/<school>.png` | Members of `spells`. |
 
 ### `attribute_sources`
 

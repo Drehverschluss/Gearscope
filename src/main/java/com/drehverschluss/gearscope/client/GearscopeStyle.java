@@ -53,8 +53,6 @@ public final class GearscopeStyle {
     // Attributes/Effects tabs on the scroll and the effect count badge.
     public static final int TAB_ACTIVE_FILL = 0x30FFFFFF;
     public static final int TAB_INACTIVE_FILL = 0x14000000;
-    // Translucent parchment over the icon of an inactive tab.
-    public static final int TAB_ICON_DIM = 0x8CE9D6AA;
     public static final int TAB_ACTIVE_TEXT = 0xFF6E1C18;
     public static final int TAB_INACTIVE_TEXT = 0xFF6E5A44;
     public static final int TAB_INACTIVE_BORDER = 0xFF9A8466;

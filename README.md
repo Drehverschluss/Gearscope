@@ -131,6 +131,11 @@ row and only listed separately when their values differ.
   they are listed in grey in the tooltip.
 - Hovering a row shows what it covers, every source with its share, how they combine and, for item sources, that
   damage bypassing invulnerability or enchantments (void, `/kill`) is not reduced.
+- Spell schools come from the tag `spell_power:all`, so add-on schools (e.g. Water, Earth, Air, Nature from More RPG
+  Library) appear automatically.
+- Every row has an icon: the matching attribute icon from attribute icon resource packs (same as in the attribute
+  list), otherwise a texture or an item. Display-only items are drawn without rarity backgrounds from mods like
+  RarityCore.
 - Updates live when equipment or attributes change.
 
 Display modes (client config `[resistances] display`): `SCROLL_TAB` (default), a "Resists" tab between "Attributes"
@@ -258,7 +263,8 @@ Requires Java 21.
 9. Resistances: give armor a damage reduction affix (Apotheosis: hold the item, `/apoth set_rarity apotheosis:rare`,
    then `/apoth affix apply apotheosis:armor/dmg_reduction/runed 1`) and compare `/damage @s 10 minecraft:magic`
    with the shown value; `/attribute @s spell_power:resistance.generic base set 10` changes Magic/spell rows. Note
-   that `/damage ... minecraft:fall` skips the fall damage multiplier (it only applies to real falls).
+   that `/damage ... minecraft:fall` skips the fall damage multiplier (it only applies to real falls). A world datapack
+   that adds a damage type to `spell_power:all` (e.g. `spell_power:blood`) shows up as an extra school under Spells.
 
 ## License and credits
 

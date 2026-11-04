@@ -5,7 +5,9 @@ import com.drehverschluss.gearscope.core.GearscopeServices;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -14,8 +16,10 @@ import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -72,7 +76,7 @@ public final class Resistances {
     /** @param reduction total reduction, 1 - product of the counted factors (negative = more damage) */
     public record Row(ResistanceDefinitions.RowDefinition definition, double reduction, List<Source> sources) {
         public Component name() {
-            return translatedOr(this.definition.nameKey(), this.definition.id());
+            return nameOf(this.definition);
         }
 
         /** Reduction in tenths of a percent, as displayed. */
@@ -257,6 +261,8 @@ public final class Resistances {
         ResistanceDefinitions definitions = ResistancesLoader.definitions();
         long hash = System.identityHashCode(definitions);
         hash = hash * 31 + generation;
+        // Names of members added from tags are resolved when computing.
+        hash = hash * 31 + Minecraft.getInstance().options.languageCode.hashCode();
         hash = hash * 31 + System.identityHashCode(player);
         hash = hash * 31 + System.identityHashCode(player.level());
         if (hasItemProvider()) {
@@ -291,6 +297,101 @@ public final class Resistances {
         return instance != null ? instance.getValue() : Double.NaN;
     }
 
+    /**
+     * Members added from the groups' {@code children_from_tag}: every damage type in the tag that is not already a row
+     * of resistances.json and not excluded. Sorted by name per group; they follow the listed rows. Recomputed with the
+     * rows, so tag changes (reload, joining a server) are picked up.
+     */
+    private static List<ResistanceDefinitions.RowDefinition> automaticMembers(List<ResistanceDefinitions.RowDefinition> definitions,
+            Registry<DamageType> damageTypes) {
+        Set<ResourceLocation> listed = new HashSet<>();
+        Set<String> ids = new HashSet<>();
+        for (ResistanceDefinitions.RowDefinition definition : definitions) {
+            ids.add(definition.id());
+            if (definition.damageType() != null) {
+                listed.add(definition.damageType());
+            }
+        }
+        List<ResistanceDefinitions.RowDefinition> result = new ArrayList<>();
+        for (ResistanceDefinitions.RowDefinition group : definitions) {
+            if (!group.group() || group.childrenFromTag() == null) {
+                continue;
+            }
+            Optional<HolderSet.Named<DamageType>> tag = damageTypes.getTag(TagKey.create(Registries.DAMAGE_TYPE, group.childrenFromTag()));
+            if (tag.isEmpty()) {
+                continue;
+            }
+            List<ResistanceDefinitions.RowDefinition> members = new ArrayList<>();
+            for (Holder<DamageType> holder : tag.get()) {
+                ResourceLocation damageType = holder.unwrapKey().map(ResourceKey::location).orElse(null);
+                if (damageType == null || listed.contains(damageType) || group.exclude().contains(damageType)) {
+                    continue;
+                }
+                listed.add(damageType);
+                String id = automaticId(damageType, ids);
+                ids.add(id);
+                String nameKey = ResistanceDefinitions.defaultNameKey(id);
+                members.add(new ResistanceDefinitions.RowDefinition(id, damageType, group.order(), group.id(), nameKey, nameKey + ".desc", false,
+                        ResistanceDefinitions.schoolIcon(damageType), null, List.of(), automaticName(damageType)));
+            }
+            members.sort(Comparator.comparing(member -> nameOf(member).getString()));
+            result.addAll(members);
+        }
+        return result;
+    }
+
+    /**
+     * Id of a member added from a tag: the path, unless that is already a row id or one of Gearscope's own top-level
+     * rows (whose names would not fit): then spell_&lt;path&gt; for Spell Power damage types (the ids of the built-in
+     * spell_fire / spell_lightning rows), otherwise &lt;namespace&gt;_&lt;path&gt;.
+     */
+    private static String automaticId(ResourceLocation damageType, Set<String> ids) {
+        String path = damageType.getPath();
+        Set<String> builtInTopLevel = new HashSet<>();
+        for (ResistanceDefinitions.RowDefinition definition : ResistanceDefinitions.DEFAULT.rows()) {
+            if (definition.parent() == null) {
+                builtInTopLevel.add(definition.id());
+            }
+        }
+        if (!ids.contains(path) && !builtInTopLevel.contains(path)) {
+            return path;
+        }
+        String spell = "spell_" + path;
+        if (damageType.getNamespace().equals("spell_power") && !ids.contains(spell)) {
+            return spell;
+        }
+        return damageType.getNamespace() + "_" + path;
+    }
+
+    /**
+     * Name of a member added from a tag when there is no gearscope.resist.&lt;id&gt; key: Spell Power's attribute name of
+     * that school without the generic "Spell Power" part ("Water Spell Power" -> "Water", "Wasser-Zauberkraft" ->
+     * "Wasser"), otherwise the path with a capital first letter.
+     */
+    private static String automaticName(ResourceLocation damageType) {
+        String path = damageType.getPath();
+        String attributeKey = "attribute.name." + damageType.getNamespace() + "." + path;
+        if (I18n.exists(attributeKey)) {
+            String name = I18n.get(attributeKey);
+            String suffix = I18n.exists("attribute.name.spell_power.generic") ? I18n.get("attribute.name.spell_power.generic") : "Spell Power";
+            if (!suffix.isEmpty() && name.endsWith(suffix) && name.length() > suffix.length()) {
+                String stripped = name.substring(0, name.length() - suffix.length()).replaceAll("[\\s\\-]+$", "");
+                if (!stripped.isEmpty()) {
+                    return stripped;
+                }
+            }
+        }
+        String words = path.replace('_', ' ');
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
+    }
+
+    static Component nameOf(ResistanceDefinitions.RowDefinition definition) {
+        if (I18n.exists(definition.nameKey())) {
+            return Component.translatable(definition.nameKey());
+        }
+        return Component.literal(definition.autoName() != null ? definition.autoName() : definition.id());
+    }
+
     private static List<Row> compute(Player player) {
         ResistanceDefinitions definitions = ResistancesLoader.definitions();
         Optional<? extends Registry<DamageType>> damageTypes = player.level().registryAccess().registry(Registries.DAMAGE_TYPE);
@@ -303,7 +404,9 @@ public final class Resistances {
         boolean countAccessories = definitions.accessorySlots() == ResistanceDefinitions.AccessorySlots.COUNT;
 
         List<Row> rows = new ArrayList<>();
-        for (ResistanceDefinitions.RowDefinition definition : definitions.rows()) {
+        List<ResistanceDefinitions.RowDefinition> rowDefinitions = new ArrayList<>(definitions.rows());
+        rowDefinitions.addAll(automaticMembers(definitions.rows(), damageTypes.get()));
+        for (ResistanceDefinitions.RowDefinition definition : rowDefinitions) {
             if (definition.group()) {
                 // Groups have no damage type; visibleRows combines their members.
                 continue;
@@ -443,6 +546,8 @@ public final class Resistances {
         String descKey = row.definition().descKey();
         if (I18n.exists(descKey)) {
             lines.add(Component.translatable(descKey).withStyle(ChatFormatting.GRAY));
+        } else if (row.definition().automatic()) {
+            lines.add(Component.translatable("gearscope.resist.school.desc", row.name()).withStyle(ChatFormatting.GRAY));
         }
         if (!visible.members().isEmpty()) {
             List<Component> names = new ArrayList<>();

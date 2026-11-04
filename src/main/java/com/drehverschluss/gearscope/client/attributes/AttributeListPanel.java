@@ -6,6 +6,7 @@ import com.drehverschluss.gearscope.client.GearscopeClientConfig;
 import com.drehverschluss.gearscope.client.GearscopeStyle;
 import com.drehverschluss.gearscope.client.TabStyle;
 import com.drehverschluss.gearscope.client.resistances.AttributesInResists;
+import com.drehverschluss.gearscope.client.resistances.ResistanceDefinitions;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDisplayMode;
 import com.drehverschluss.gearscope.client.resistances.Resistances;
 import com.drehverschluss.gearscope.core.GearscopeLayout;
@@ -45,6 +46,7 @@ import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.core.component.DataComponents;
@@ -94,7 +96,11 @@ public final class AttributeListPanel {
     }
 
     /** A damage type with its total reduction; sub rows (child) are indented. */
-    private record ResistRow(Resistances.VisibleRow visible) implements Row {
+    private record ResistRow(Resistances.VisibleRow visible, @Nullable RowIcon icon) implements Row {
+    }
+
+    /** Resolved icon of a resistance row: exactly one of texture, glyph (from an icon pack's attribute name) or item. */
+    private record RowIcon(@Nullable ResourceLocation texture, @Nullable FormattedText glyph, @Nullable ItemStack item) {
     }
 
     /** A tab of the tab bar at the top of the scroll; icon and/or text. */
@@ -133,7 +139,8 @@ public final class AttributeListPanel {
     @Nullable
     private List<Resistances.Row> resistSource;
     private List<Resistances.VisibleRow> resists = List.of();
-    private final Map<ResourceLocation, ItemStack> tabIconStacks = new HashMap<>();
+    private final Map<String, ItemStack> displayStacks = new HashMap<>();
+    private final Map<ResourceLocation, Boolean> textureExists = new HashMap<>();
 
     public AttributeListPanel(GearscopeLayout layout) {
         this.layout = layout;
@@ -278,7 +285,7 @@ public final class AttributeListPanel {
         } else if (this.view() == VIEW_RESISTS) {
             // Resists tab: only the damage types, without a group header.
             for (Resistances.VisibleRow resist : this.resists) {
-                newRows.add(new ResistRow(resist));
+                newRows.add(new ResistRow(resist, this.resistIcon(resist)));
                 tops.add(height);
                 height += this.layout.attrRowHeight;
             }
@@ -313,7 +320,7 @@ public final class AttributeListPanel {
                     }
                 } else {
                     for (Resistances.VisibleRow resist : this.resists) {
-                        newRows.add(new ResistRow(resist));
+                        newRows.add(new ResistRow(resist, this.resistIcon(resist)));
                         tops.add(height);
                         height += this.layout.attrRowHeight;
                     }
@@ -383,11 +390,86 @@ public final class AttributeListPanel {
      */
     @Nullable
     private ResourceLocation icon(Holder<Attribute> attribute) {
-        ResourceLocation id = id(attribute);
-        return this.iconCache.computeIfAbsent(id, key -> {
+        return this.attributeIconTexture(id(attribute));
+    }
+
+    /** {@link #icon(Holder)} by attribute id; the attribute itself does not have to exist. */
+    @Nullable
+    private ResourceLocation attributeIconTexture(ResourceLocation attributeId) {
+        return this.iconCache.computeIfAbsent(attributeId, key -> {
             ResourceLocation texture = key.withPath(path -> "textures/attribute_icon/" + path + ".png");
             return this.minecraft.getResourceManager().getResource(texture).isPresent() ? Optional.of(texture) : Optional.empty();
         }).orElse(null);
+    }
+
+    /**
+     * The icon of a resistance row: the first of its icon spec that exists (attribute icon like in the attribute list,
+     * i.e. the attribute_icon texture or the glyph an icon pack puts into the attribute name; a texture; an item). A
+     * member of a group without an own icon gets the group's icon. Null if nothing exists.
+     */
+    @Nullable
+    private RowIcon resistIcon(Resistances.VisibleRow visible) {
+        RowIcon icon = this.resolveIcon(visible.row().definition().icon());
+        Resistances.Row parent = visible.parent();
+        if (icon == null && parent != null && parent.definition().group()) {
+            icon = this.resolveIcon(parent.definition().icon());
+        }
+        return icon;
+    }
+
+    @Nullable
+    private RowIcon resolveIcon(@Nullable ResistanceDefinitions.Icon icon) {
+        if (icon == null) {
+            return null;
+        }
+        if (icon.attribute() != null) {
+            ResourceLocation texture = this.attributeIconTexture(icon.attribute());
+            if (texture != null) {
+                return new RowIcon(texture, null, null);
+            }
+            Optional<Holder.Reference<Attribute>> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(icon.attribute());
+            if (attribute.isPresent()) {
+                FormattedText glyph = AttributeNameIcons.split(Component.translatable(attribute.get().value().getDescriptionId())).icon();
+                if (glyph != null) {
+                    return new RowIcon(null, glyph, null);
+                }
+            }
+        }
+        if (icon.texture() != null && this.textureExists(icon.texture())) {
+            return new RowIcon(icon.texture(), null, null);
+        }
+        if (icon.item() != null && BuiltInRegistries.ITEM.containsKey(icon.item())) {
+            // Potions without contents are drawn as harming potions, so the Magic row differs from the Effects tab.
+            return new RowIcon(null, null, this.displayStack(icon.item(), Potions.HARMING));
+        }
+        return null;
+    }
+
+    private boolean textureExists(ResourceLocation texture) {
+        return this.textureExists.computeIfAbsent(texture, key -> this.minecraft.getResourceManager().getResource(key).isPresent());
+    }
+
+    /** A display-only item stack; potion items without contents get {@code potion} so the bottle is colored. */
+    private ItemStack displayStack(ResourceLocation item, Holder<Potion> potion) {
+        return this.displayStacks.computeIfAbsent(item.toString() + "|" + potion.getRegisteredName(), key -> {
+            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(item));
+            if (stack.getItem() instanceof PotionItem) {
+                stack.set(DataComponents.POTION_CONTENTS, new PotionContents(potion));
+            }
+            return stack;
+        });
+    }
+
+    /**
+     * Draws a display-only item. Uses renderItem, not renderFakeItem, and no item decorations: mods such as RarityCore
+     * hook renderFakeItem / renderItemDecorations to draw a rarity background, which belongs to real slots only.
+     */
+    private void renderDisplayItem(GuiGraphics guiGraphics, ItemStack stack, int x, int y, int size) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x, y, 0.0F);
+        guiGraphics.pose().scale(size / 16.0F, size / 16.0F, 1.0F);
+        guiGraphics.renderItem(stack, 0, 0);
+        guiGraphics.pose().popPose();
     }
 
     /**
@@ -588,7 +670,22 @@ public final class AttributeListPanel {
             guiGraphics.drawString(this.font, value, contentRight - valueWidth, y + 1, color, false);
         }
 
-        int nameX = x1 + this.layout.attrIconSize + 2 + (visible.child() ? CHILD_INDENT : 0);
+        int indent = visible.child() ? CHILD_INDENT : 0;
+        // Icon column like the attribute rows (indented with the name for sub rows).
+        RowIcon icon = row.icon();
+        if (icon != null) {
+            int size = this.layout.attrIconSize;
+            int iconX = x1 + indent;
+            if (icon.texture() != null) {
+                guiGraphics.blit(icon.texture(), iconX, y, size, size, 0, 0, 1, 1, 1, 1);
+            } else if (icon.glyph() != null) {
+                guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(icon.glyph()), iconX, y + 1, COLOR_TEXT, false);
+            } else if (icon.item() != null) {
+                this.renderDisplayItem(guiGraphics, icon.item(), iconX, y, size);
+            }
+        }
+
+        int nameX = x1 + this.layout.attrIconSize + 2 + indent;
         int maxNameWidth = contentRight - valueWidth - 4 - nameX;
         FormattedText name = resist.name();
         if (this.font.width(name) > maxNameWidth) {
@@ -627,7 +724,7 @@ public final class AttributeListPanel {
                 int badgeRest = badge != null ? this.badgeWidth(badge) - BADGE_ICON_OVERLAP : 0;
                 int contentWidth = iconSize + (label != null ? this.iconTextGap(badge) + this.font.width(label) : badgeRest);
                 int iconX = x + (width - contentWidth) / 2;
-                this.renderTabIcon(guiGraphics, tab.view(), iconX, titleY + (height - iconSize) / 2, iconSize, active);
+                this.renderTabIcon(guiGraphics, tab.view(), iconX, titleY + (height - iconSize) / 2, iconSize);
                 if (label != null) {
                     guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(label), iconX + iconSize + this.iconTextGap(badge),
                             textY, color, false);
@@ -648,27 +745,13 @@ public final class AttributeListPanel {
         }
     }
 
-    /**
-     * Draws a tab icon (texture or item) in full color; on inactive tabs a translucent parchment-colored layer dims it,
-     * so the active tab stands out.
-     */
-    private void renderTabIcon(GuiGraphics guiGraphics, int view, int x, int y, int size, boolean active) {
+    /** Draws a tab icon (texture or item) in full color, active or not. */
+    private void renderTabIcon(GuiGraphics guiGraphics, int view, int x, int y, int size) {
         GearscopeLayout.TabIcon icon = this.layout.attrTabIcons.get(VIEW_TAB_IDS[view]);
         if (icon != null && icon.texture() != null) {
             guiGraphics.blit(icon.texture(), x, y, size, size, 0, 0, 1, 1, 1, 1);
         } else {
-            guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(x, y, 0.0F);
-            guiGraphics.pose().scale(size / 16.0F, size / 16.0F, 1.0F);
-            guiGraphics.renderFakeItem(this.tabIcon(view), 0, 0);
-            guiGraphics.pose().popPose();
-        }
-        if (!active) {
-            guiGraphics.pose().pushPose();
-            // Above the item (item models are drawn up to z 150 + their depth).
-            guiGraphics.pose().translate(0.0F, 0.0F, 250.0F);
-            guiGraphics.fill(x, y, x + size, y + size, GearscopeStyle.TAB_ICON_DIM);
-            guiGraphics.pose().popPose();
+            this.renderDisplayItem(guiGraphics, this.tabIcon(view), x, y, size);
         }
     }
 
@@ -732,14 +815,8 @@ public final class AttributeListPanel {
     private ItemStack tabIcon(int view) {
         GearscopeLayout.TabIcon icon = this.layout.attrTabIcons.get(VIEW_TAB_IDS[view]);
         ResourceLocation item = icon != null && icon.item() != null ? icon.item() : ResourceLocation.withDefaultNamespace("barrier");
-        return this.tabIconStacks.computeIfAbsent(item, id -> {
-            ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.get(id));
-            // A potion item without contents is a grey bottle; a healing potion is red and reads well on the parchment.
-            if (stack.getItem() instanceof PotionItem) {
-                stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.HEALING));
-            }
-            return stack;
-        });
+        // A potion item without contents is a grey bottle; a healing potion is red and reads well on the parchment.
+        return this.displayStack(item, Potions.HEALING);
     }
 
     /** How the tabs are drawn now: TEXT, ICONS, or AUTO meaning "active tab with icon and name". */
