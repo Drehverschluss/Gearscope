@@ -40,13 +40,19 @@ run-server/
 repo/
 !**/src/**/repo/
 
-### Local mod jars ###
-libs/**/*.jar
+### Local settings (pack mirror path) ###
+local.properties
 
-### Interne Dateien ###
+### Local mod jars ###
+libs/
+
+### Internal files (not in the repo) ###
+CLAUDE.md
+.claude/
+*-Prompt.txt
 Konzept/
 Gearscope-*.md
 Gearscope-*.txt
 
 ### CurseForge release material ###
-curseforge Sachen/
+CurseforgeSachen/

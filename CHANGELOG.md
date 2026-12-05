@@ -1,0 +1,75 @@
+# Changelog
+
+## 0.3.0
+
+NeoForge 1.21.1 · client & server
+
+**Resistances (new)**
+
+- New resistance display: the total damage reduction per damage type — Physical, Projectile, Fire, Explosion, Lightning, Fall, Magic and, with Spell Power, Spells.
+- Calculated like the server applies it: reductions multiply (10 % + 8 % + 5 % = 21.3 %, not 23 %).
+- Sources: Apotheosis damage reduction affixes and gems (also custom affixes of that type from datapacks), Spell Power's spell resistance, the vanilla fall damage multiplier and Spell Engine's "Damage Taken".
+- The spell schools are combined into one "Spells" row and only listed separately when their values differ. They are read from the tag `spell_power:all`, so schools of add-ons (e.g. Water, Earth, Air, Nature from More RPG Library) show up automatically.
+- Icons for the rows: the matching attribute icon from attribute icon resource packs (like in the attribute list), otherwise an item or effect icon.
+- Tooltip per row: what it covers, every source with its share (e.g. "Chestplate – Runed: 10 %") and how they combine. Apotheosis reductions on items in accessory slots are listed in grey because Apotheosis does not apply them there.
+- Updates live while you change gear.
+- Client config `[resistances]`: `display` (a "Resists" tab (default), a "Resistances" group at the top of the scroll, or off), `showZero`, `showAllSchools` (always list the spell schools separately), `attributesInResists` (show resistance attributes only there, in both places or only in the attribute list).
+
+**Tabs**
+
+- The tabs at the top of the scroll are now ordered Attributes | Resists | Effects and fill the whole width.
+- When they don't fit as text, the active tab shows icon and name, the others only their icon (sword, shield, potion; name on hover). Client option `[layout] tabStyle` (AUTO / TEXT / ICONS).
+- The tab bar is 2 px taller so the icons are easier to recognize.
+
+**Mod compatibility**
+
+- Apotheosis (8.9.0+), Spell Power (1.6.0+) and Spell Engine (1.10.9+): optional resistance sources.
+- RarityCore: Gearscope's icons (tabs, resistance rows) are drawn without the rarity background; real item slots keep it.
+
+**For modpacks**
+
+- New `resistances.json`: rows, damage types, groups (also filled from a damage type tag, with exclusions), an icon per row, attribute sources and accessory slot handling — see the [resistance docs](docs/resistances.md).
+- `layout.json`: tab order (`tab_order`), tab icons (item or texture) and icon tab widths, icon size. New defaults `tab_height` 14 and `list_y` 42; packs with their own values keep them.
+- The resistance descriptions are neutral lang keys that packs can override to explain their own setup.
+
+## 0.2.0
+
+NeoForge 1.21.1 · client & server
+
+**Active effects**
+
+- Active effects (potions, buffs) on the Gearscope screen: icon, name with level, remaining time (∞ for infinite effects), green for beneficial and red for harmful effects, tooltip with an optional description from resource packs.
+- Three display modes in the client config (`[effects] display`): "Attributes" / "Effects" tabs in the attribute scroll with an effect counter (default), an "Effects" group at the top of the scroll, or a row of tiles above the frame (falls back to the tabs if there is not enough room); or off.
+
+**Controls**
+
+- The Gearscope key now also closes Gearscope again (before, only Esc did), but not while a text field has focus.
+- New client option `closeContainersWithKey` (off by default): the Gearscope key also closes other container screens such as chests, furnaces and backpacks, like the vanilla inventory key. Useful when Gearscope is bound to E and the vanilla inventory to another key (e.g. Shift+E).
+
+**Mod compatibility**
+
+- Better Party: its party button now also appears in Gearscope (next to the cosmetic button) and opens the party screen.
+- Quark: right-clicking a shulker box in the inventory or hotbar opens it in Gearscope too (Quark's config switches apply).
+- Accessorify: right-clicking a shulker box in the shulker slot or an equipped ender chest opens it.
+- Closing a backpack, shulker box, ender chest or the party screen opened from Gearscope returns to Gearscope.
+
+**For modpacks**
+
+- New row for buttons of other mods next to the cosmetic button (`mod_buttons` in layout.json).
+- The attribute scroll's tabs, the effect tiles and the effect rows are configurable in layout.json.
+
+## 0.1.0
+
+NeoForge 1.21.1 · client & server
+
+**Initial release**
+
+- RPG character screen as an alternative to the vanilla inventory, opened with its own key (unbound by default).
+- Real player model on a pedestal, armor, off hand, full inventory, hotbar and 2×2 crafting.
+- Accessories slots placed around the character in four rows (two-slot types on both sides), remaining slots in group tabs (scrollable with the mouse wheel); cosmetic mode including cosmetic armor.
+- "Show on character" switch on every accessory slot, like in Accessories' own screen.
+- Unused accessory slot types are hidden like in Accessories (wildcard items that fit every slot are ignored by default; slots holding an item always stay visible).
+- Attribute scroll with groups, live values, colors, icons, collapsible groups and "hide unchanged"; own hidden attributes list; Apothic Attributes tooltip when installed.
+- Compatibility: Accessories (and Curios via the compat layer), Apothic Attributes, JEI, Polymorph, Sophisticated Backpacks, Mouse Tweaks, Inventory Sorter.
+- Data-driven layout, slot placement and attribute groups (resource packs).
+- Automatic GUI scaling when the screen doesn't fit the window.

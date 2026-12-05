@@ -73,6 +73,15 @@ base {
     archivesName = mod_id
 }
 
+// Local, uncommitted settings (local.properties): packMirror = folder of the pack mirror with client/ and server/ inside.
+// Only then the runs packClient and packServer exist (the whole modpack as game folder, see Pack-Spiegel/README.md).
+def localProps = new Properties()
+def localFile = file('local.properties')
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def packMirror = localProps.getProperty('packMirror')
+// the pack runs take every mod from the mirror's mods folder, so the test mods in libs/test stay out of them
+def packRun = gradle.startParameter.taskNames.any { it.toLowerCase(Locale.ROOT).contains('pack') }
+
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
@@ -121,6 +130,22 @@ neoForge {
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
         }
 
+        if (packMirror != null) {
+            // the modpack as game folder (memory and GC like the CurseForge instance); window like a maximized one at 1920x1080
+            packClient {
+                client()
+                gameDirectory = file("${packMirror}/client")
+                jvmArguments.addAll '-Xmx12000M', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:SoftMaxHeapSize=10000M'
+                programArguments.addAll '--width', '1920', '--height', '1017'
+            }
+            packServer {
+                server()
+                gameDirectory = file("${packMirror}/server")
+                programArgument '--nogui'
+                jvmArguments.addAll '-Xmx12000M', '-XX:+UseZGC', '-XX:+ZGenerational', '-XX:SoftMaxHeapSize=10000M'
+            }
+        }
+
         // applies to all the run configs above
         configureEach {
             // Recommended logging data for a userdev environment
@@ -128,12 +153,13 @@ neoForge {
             // "SCAN": For mods scan.
             // "REGISTRIES": For firing of registry events.
             // "REGISTRYDUMP": For getting the contents of all registries.
-            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            // the pack runs log less (more than 400 mods): no registry marker, INFO on the console
+            if (!name.startsWith('pack')) systemProperty 'forge.logging.markers', 'REGISTRIES'
 
             // Recommended logging level for the console
             // You can set various levels here.
             // Please read: https://stackoverflow.com/questions/2031163/when-to-use-the-different-log-levels
-            logLevel = org.slf4j.event.Level.DEBUG
+            logLevel = name.startsWith('pack') ? org.slf4j.event.Level.INFO : org.slf4j.event.Level.DEBUG
         }
     }
 
@@ -181,7 +207,8 @@ dependencies {
     // Dev-only test environment: every mod jar the target pack ships with, so the dev client behaves
     // like the real modpack (Accessories, Polymorph, Mouse Tweaks, ...). Not compiled against, not
     // published with the mod jar. See libs/test/ (git-ignored).
-    localRuntime fileTree(dir: 'libs/test', include: '*.jar')
+    // Not in the pack runs: there every mod comes from the mirror's mods folder.
+    if (!packRun) localRuntime fileTree(dir: 'libs/test', include: '*.jar')
 
     // Optional Accessories integration: compiled against only, never bundled or required.
     compileOnly "maven.modrinth:accessories:${accessories_version}"
@@ -224,6 +251,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
             neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
