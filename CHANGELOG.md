@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0
+
+NeoForge 1.21.1 · client & server
+
+**Important: 0.4.0 is needed on both the client and the server. Older versions cannot connect to 0.4.0, so update both sides together.**
+
+**Real damage reduction**
+
+- The resistance rows now include your protection enchantments: Protection, Fire, Blast and Projectile Protection, Feather Falling, Spell Power's Magic Protection and any other enchantment that gives protection points. If you have more points than the game counts, the tooltip says so, e.g. "48 points (max 34)".
+- The Resistance effect (potions, beacons) counts as well.
+- New armor block in the tooltip: armor helps less the bigger the hit, so a small table shows what it does against hits of a quarter, half and all of your max health, together with the total reduction.
+- Where armor doesn't help (falling, burning, magic, spells), the tooltip says so.
+- The values use the formulas of your server, including the ones Apothic Attributes changes.
+- The sources are listed in the order the game applies them.
+- Spell Engine's "Damage Taken" is now also correct without Apothic Attributes.
+
+**Config and modpacks**
+
+- New client options in `[resistances]`: `showArmor` (armor in the tooltip, on by default) and `armorHits` (the example hits as shares of your max health, default 0.25, 0.5 and 1.0).
+- New optional lang key `gearscope.resist.<id>.armor_note`: your own text instead of "Armor doesn't help here" for a single row.
+- The built-in Magic description no longer mentions armor, because the tooltip now has its own line for it. Packs that override `gearscope.resist.magic.desc` can drop that sentence too.
+
 ## 0.3.1
 
 NeoForge 1.21.1 · client & server

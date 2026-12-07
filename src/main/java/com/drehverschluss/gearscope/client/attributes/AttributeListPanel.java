@@ -183,6 +183,9 @@ public final class AttributeListPanel {
         // Effects coming or going (or being refreshed) and changed resistances rebuild the list right away, the
         // rest every few ticks.
         LocalPlayer player = this.minecraft.player;
+        if (player != null && this.resistsVisible()) {
+            Resistances.tickVisible(player);
+        }
         boolean effectsChanged = player != null && this.showsEffects() && !sameInstances(ActiveEffects.visible(player), this.effects);
         boolean resistsChanged = player != null && this.showsResists() && Resistances.rows(player) != this.resistSource;
         if (++this.tickCounter % REBUILD_INTERVAL_TICKS == 0 || effectsChanged || resistsChanged) {
@@ -196,6 +199,13 @@ public final class AttributeListPanel {
 
     private boolean showsResists() {
         return this.resistMode != ResistanceDisplayMode.OFF;
+    }
+
+    /** Whether the Resists tab is selected or the group is open (an empty group is hidden, but may get rows). */
+    private boolean resistsVisible() {
+        return this.resistMode == ResistanceDisplayMode.SCROLL_GROUP
+                ? this.view() == VIEW_ATTRIBUTES && (this.resists.isEmpty() || !GearscopeClientConfig.isCollapsed(RESISTANCES_GROUP))
+                : this.view() == VIEW_RESISTS;
     }
 
     /**
@@ -673,9 +683,9 @@ public final class AttributeListPanel {
         Resistances.Row resist = visible.row();
         int valueWidth = 0;
         if (visible.hasValue()) {
-            String value = Resistances.totalText(resist.reduction());
+            String value = resist.valueText();
             valueWidth = this.font.width(value);
-            long displayed = resist.displayed();
+            long displayed = resist.pending() ? 0 : resist.displayed();
             int color = displayed > 0 ? COLOR_BETTER : displayed < 0 ? COLOR_WORSE : COLOR_TEXT;
             guiGraphics.drawString(this.font, value, contentRight - valueWidth, y + 1, color, false);
         }

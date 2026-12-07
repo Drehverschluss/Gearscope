@@ -18,19 +18,26 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Holder;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import org.joml.Matrix4f;
 
 /**
  * The tooltip of a resistance row: header (icon, name, total), description, the members of a group, one line per
- * source (icon, slot, name, value), the remaining damage after each source and the bypass note. All lines share one
- * width, so values are right-aligned and separators span the whole tooltip.
+ * source (icon, slot, name, value), the remaining damage after each source, what armor does against hits of
+ * different size and the bypass note. All lines share one width, so values are right-aligned and separators span the
+ * whole tooltip.
  */
 public final class ResistanceTooltip {
     /** Keeps the tooltip's frame (4 px outside its content) on the screen at the right edge; vanilla only checks the content. */
@@ -39,8 +46,8 @@ public final class ResistanceTooltip {
 
     // Header and source lines never wrap: wide enough for gem names such as "Perfect Gem of the Combatant".
     private static final int MAX_WIDTH = 280;
-    // Texts and group members wrap: the bypass note in German and the five schools of Spell Power fit into one line.
-    private static final int MAX_TEXT_WIDTH = 244;
+    // Texts and group members wrap: the notes in German and the five schools of Spell Power fit into one line.
+    private static final int MAX_TEXT_WIDTH = 272;
     // Like the modifier lines of Apothic's attribute tooltip (AttributeModifierComponent): 9 px icon, text at 12,
     // 10 px per line; items are 8 px, half a pixel inside.
     private static final int ICON_SIZE = 9;
@@ -58,6 +65,10 @@ public final class ResistanceTooltip {
     private static final int WHITE = 0xFFFFFFFF;
     private static final String ELLIPSIS = "…";
     private static final String ARROW = " → ";
+    private static final ItemStack PROTECTION_ICON = new ItemStack(Items.ENCHANTED_BOOK);
+    // Without an attribute icon pack: the armor icon of the HUD.
+    private static final RowIcon ARMOR_ICON = new RowIcon(ResourceLocation.withDefaultNamespace("textures/gui/sprites/hud/armor_full.png"), null,
+            null);
 
     /** Resolves icons like the attribute and resistance lists do; null if there is none. */
     public interface Icons {
@@ -87,7 +98,7 @@ public final class ResistanceTooltip {
             tooltip.addMembers(visible);
         }
         if (visible.hasValue()) {
-            tooltip.addSources(visible.row().sources(), attributesMode);
+            tooltip.addSources(visible.row(), attributesMode);
         }
 
         int width = 0;
@@ -111,7 +122,7 @@ public final class ResistanceTooltip {
         }
         name.append(row.name().copy().withStyle(ChatFormatting.GOLD));
         RowIcon icon = this.icons.row(row, visible.parent());
-        Component value = visible.hasValue() ? colored(Resistances.totalText(row.reduction()), row.reduction()) : null;
+        Component value = visible.hasValue() ? colored(row.valueText(), row.pending() ? 0.0 : row.reduction()) : null;
         this.lines.add(new EntryLine(this.font, icon, ItemStack.EMPTY, false, null, 0, name, value, icon != null ? TEXT_INDENT : 0));
     }
 
@@ -147,18 +158,19 @@ public final class ResistanceTooltip {
         this.lines.add(new MembersLine(members, width, y + LINE_HEIGHT));
     }
 
-    private void addSources(List<Resistances.Source> sources, AttributesInResists attributesMode) {
+    private void addSources(Resistances.Row row, AttributesInResists attributesMode) {
+        List<Resistances.Source> sources = row.sources();
         this.lines.add(new SeparatorLine());
         if (sources.isEmpty()) {
             this.addText(Component.translatable("gearscope.resist.tooltip.no_sources").withStyle(ChatFormatting.DARK_GRAY), 0);
-            return;
         }
 
         int slotWidth = 0;
-        boolean anyItem = false;
+        // Void damage and /kill ignore everything but the attributes.
+        boolean anyIgnored = false;
         for (Resistances.Source source : sources) {
+            anyIgnored |= source.kind() != Resistances.SourceKind.ATTRIBUTE;
             if (source.item() != null) {
-                anyItem = true;
                 slotWidth = Math.max(slotWidth, this.font.width(source.item().slot()));
             }
         }
@@ -166,14 +178,17 @@ public final class ResistanceTooltip {
 
         // Damage factors of the counted lines, in the order they are listed.
         List<Double> counted = new ArrayList<>();
-        double attributeProduct = 1.0;
-        boolean attributesCombined = false;
+        if (attributesMode == AttributesInResists.OFF) {
+            this.addCombinedAttributes(sources, counted);
+        }
         for (Resistances.Source source : sources) {
             if (source.item() != null) {
                 this.addItemSource(source, source.item(), slotWidth);
+            } else if (source.effect() != null) {
+                this.addEffectSource(source, source.effect());
+            } else if (source.protection() != null) {
+                this.addProtectionSource(source, source.protection());
             } else if (attributesMode == AttributesInResists.OFF) {
-                attributeProduct *= source.factor();
-                attributesCombined = true;
                 continue;
             } else {
                 this.addAttributeSource(source);
@@ -182,21 +197,159 @@ public final class ResistanceTooltip {
                 counted.add(source.factor());
             }
         }
-        if (attributesCombined) {
-            this.lines.add(new EntryLine(this.font, null, ItemStack.EMPTY, false, null, 0,
-                    Component.translatable("gearscope.resist.tooltip.attributes"), sourceValue(attributeProduct), TEXT_INDENT));
-            counted.add(attributeProduct);
-        }
 
-        if (counted.size() >= 2 || anyItem) {
+        // The calculation and the notes share a section; the armor table is one of its own.
+        List<Component> notes = new ArrayList<>();
+        if (counted.size() >= 2 && !row.pending()) {
+            notes.add(gray("gearscope.resist.tooltip.chain", remainingDamage(counted)));
+        }
+        Resistances.Armor armor = row.armor();
+        if (armor != null && armor.bypassed()) {
+            notes.add(armorNote(row));
+        } else if (armor != null && !armor.hits().isEmpty() && !row.pending()) {
+            this.addSection(notes);
+            notes.clear();
             this.lines.add(new SeparatorLine());
+            this.addArmor(armor);
         }
-        if (counted.size() >= 2) {
-            this.addText(Component.translatable("gearscope.resist.tooltip.chain", remainingDamage(counted)).withStyle(ChatFormatting.GRAY), 0);
+        if (anyIgnored) {
+            notes.add(Component.translatable("gearscope.resist.tooltip.bypass").withStyle(ChatFormatting.DARK_GRAY));
         }
-        if (anyItem) {
-            this.addText(Component.translatable("gearscope.resist.tooltip.bypass").withStyle(ChatFormatting.DARK_GRAY), 0);
+        this.addSection(notes);
+    }
+
+    private void addSection(List<Component> texts) {
+        if (!texts.isEmpty()) {
+            this.lines.add(new SeparatorLine());
+            texts.forEach(text -> this.addText(text, 0));
         }
+    }
+
+    /** attributesInResists OFF: all attribute sources in one line, without their names. */
+    private void addCombinedAttributes(List<Resistances.Source> sources, List<Double> counted) {
+        double product = 1.0;
+        boolean any = false;
+        for (Resistances.Source source : sources) {
+            if (source.kind() == Resistances.SourceKind.ATTRIBUTE) {
+                product *= source.factor();
+                any = true;
+            }
+        }
+        if (any) {
+            this.lines.add(new EntryLine(this.font, null, ItemStack.EMPTY, false, null, 0,
+                    Component.translatable("gearscope.resist.tooltip.attributes"), sourceValue(product), TEXT_INDENT));
+            counted.add(product);
+        }
+    }
+
+    /** "Armor doesn't help here", or the row's own text (gearscope.resist.&lt;id&gt;.armor_note). */
+    private static Component armorNote(Resistances.Row row) {
+        String key = "gearscope.resist." + row.definition().id() + ".armor_note";
+        return Component.translatable(I18n.exists(key) ? key : "gearscope.resist.tooltip.no_armor").withStyle(ChatFormatting.DARK_GRAY);
+    }
+
+    private static Component gray(String key, Object... args) {
+        return Component.translatable(key, args).withStyle(ChatFormatting.GRAY);
+    }
+
+    private void addEffectSource(Resistances.Source source, MobEffectInstance effect) {
+        // Icon packs put a glyph in front of effect names; the icon column already shows the icon.
+        MutableComponent name = Component.empty();
+        AttributeNameIcons.split(effect.getEffect().value().getDisplayName()).name().visit((style, part) -> {
+            name.append(Component.literal(part).withStyle(style));
+            return Optional.empty();
+        }, Style.EMPTY);
+        int level = effect.getAmplifier() + 1;
+        name.append(CommonComponents.SPACE)
+                .append(level >= 1 && level <= 10 ? Component.translatable("enchantment.level." + level) : Component.literal(String.valueOf(level)))
+                .append(CommonComponents.SPACE)
+                .append(gray("gearscope.resist.tooltip.effect"));
+        RowIcon icon = effect.getEffect().unwrapKey()
+                .map(key -> new RowIcon(key.location().withPath(path -> "textures/mob_effect/" + path + ".png"), null, null)).orElse(null);
+        this.lines.add(new EntryLine(this.font, icon, ItemStack.EMPTY, false, null, 0, name, sourceValue(source.factor()), TEXT_INDENT));
+    }
+
+    private void addProtectionSource(Resistances.Source source, Resistances.Protection protection) {
+        String points = Resistances.valueText(protection.points());
+        Component name = Component.empty()
+                .append(Component.translatable("gearscope.resist.tooltip.protection").withStyle(ChatFormatting.AQUA))
+                .append(CommonComponents.SPACE)
+                .append(protection.max() > 0 ? gray("gearscope.resist.tooltip.protection_capped", points, protection.max())
+                        : gray("gearscope.resist.tooltip.protection_pts", points));
+        this.lines.add(new EntryLine(this.font, null, PROTECTION_ICON, false, null, 0, name, sourceValue(source.factor()), TEXT_INDENT));
+    }
+
+    /** Armor and toughness, then a table: the hit, what armor takes off it, everything together. */
+    private void addArmor(Resistances.Armor armor) {
+        MutableComponent title = Component.empty()
+                .append(Component.translatable("gearscope.resist.tooltip.armor", armor.value()).withStyle(ChatFormatting.GOLD));
+        if (armor.toughness() > 0.0) {
+            title.append(CommonComponents.SPACE).append(gray("gearscope.resist.tooltip.toughness",
+                    Attributes.ARMOR_TOUGHNESS.value().toValueComponent(null, armor.toughness(), TooltipFlag.NORMAL)));
+        }
+        RowIcon icon = this.icons.attribute(Attributes.ARMOR);
+        this.lines.add(new EntryLine(this.font, icon != null ? icon : ARMOR_ICON, ItemStack.EMPTY, false, null, 0, title, null, TEXT_INDENT));
+
+        List<Component[]> table = new ArrayList<>();
+        table.add(new Component[] {gray("gearscope.resist.tooltip.armor_table.hit"), gray("gearscope.resist.tooltip.armor_table.armor"),
+                gray("gearscope.resist.tooltip.armor_table.total")});
+        List<Resistances.ArmorHit> hits = armor.hits();
+        int start = 0;
+        while (start < hits.size()) {
+            // Neighbors that look the same become one line.
+            Resistances.ArmorHit first = hits.get(start);
+            int end = start;
+            while (end + 1 < hits.size() && sameValues(first, hits.get(end + 1))) {
+                end++;
+            }
+            Resistances.ArmorHit last = hits.get(end);
+            table.add(new Component[] {
+                    gray("gearscope.resist.tooltip.armor_hit", range(shareText(first.share()), shareText(last.share())),
+                            range(Resistances.damageText(first.damage()), Resistances.damageText(last.damage()))),
+                    colored(Resistances.totalText(first.armorReduction()), first.armorReduction()),
+                    colored(Resistances.totalText(first.totalReduction()), first.totalReduction())});
+            start = end + 1;
+        }
+        int[] columns = new int[3];
+        for (Component[] cells : table) {
+            for (int i = 0; i < columns.length; i++) {
+                columns[i] = Math.max(columns[i], this.font.width(cells[i]));
+            }
+        }
+        for (Component[] cells : table) {
+            this.lines.add(new TableLine(this.font, cells, columns));
+        }
+        // Only the header and one line: every hit is reduced the same.
+        if (table.size() > 2) {
+            this.addText(Component.translatable("gearscope.resist.tooltip.armor_scaling").withStyle(ChatFormatting.DARK_GRAY), 0);
+        }
+    }
+
+    private static boolean sameValues(Resistances.ArmorHit a, Resistances.ArmorHit b) {
+        return Resistances.totalText(a.armorReduction()).equals(Resistances.totalText(b.armorReduction()))
+                && Resistances.totalText(a.totalReduction()).equals(Resistances.totalText(b.totalReduction()));
+    }
+
+    /** "5–20", "10–30 %". */
+    private static String range(String first, String last) {
+        if (first.equals(last)) {
+            return first;
+        }
+        return (first.endsWith(" %") && last.endsWith(" %") ? first.substring(0, first.length() - 2) : first) + "–" + last;
+    }
+
+    /** "¼", "½", "¾", "1×", otherwise "30 %". */
+    private static String shareText(double share) {
+        if (share == 0.25) {
+            return "¼";
+        }
+        if (share == 0.5) {
+            return "½";
+        }
+        if (share == 0.75) {
+            return "¾";
+        }
+        return share == Math.rint(share) ? (int) share + "×" : Resistances.sourceText(share);
     }
 
     private void addItemSource(Resistances.Source source, Resistances.ItemOrigin item, int slotWidth) {
@@ -418,6 +571,37 @@ public final class ResistanceTooltip {
                     guiGraphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
                 }
             }
+        }
+    }
+
+    /** A line of the armor table: the hit on the left, two right-aligned values. */
+    private static final class TableLine extends Line {
+        private final FormattedCharSequence[] cells = new FormattedCharSequence[3];
+        private final int[] cellWidths = new int[3];
+        private final int labelRight;
+        private final int valueWidth;
+
+        /** @param columns width of the widest cell per column */
+        TableLine(Font font, Component[] cells, int[] columns) {
+            for (int i = 0; i < cells.length; i++) {
+                this.cells[i] = cells[i].getVisualOrderText();
+                this.cellWidths[i] = font.width(cells[i]);
+            }
+            this.labelRight = TEXT_INDENT + columns[0];
+            this.valueWidth = VALUE_GAP + Math.max(columns[1], columns[2]);
+        }
+
+        @Override
+        int naturalWidth() {
+            return this.labelRight + 2 * this.valueWidth;
+        }
+
+        @Override
+        public void renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource bufferSource) {
+            int armorRight = this.labelRight + (this.width - this.labelRight) / 2;
+            drawText(font, this.cells[0], x + TEXT_INDENT, y, matrix, bufferSource);
+            drawText(font, this.cells[1], x + armorRight - this.cellWidths[1], y, matrix, bufferSource);
+            drawText(font, this.cells[2], x + this.width - this.cellWidths[2], y, matrix, bufferSource);
         }
     }
 

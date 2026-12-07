@@ -1,13 +1,17 @@
 package com.drehverschluss.gearscope.client.resistances;
 
+import com.drehverschluss.gearscope.client.GearscopeClientConfig;
 import com.drehverschluss.gearscope.core.AccessorySlotSource;
 import com.drehverschluss.gearscope.core.GearscopeServices;
+import com.drehverschluss.gearscope.network.DamageReductionRequestPayload;
+import com.drehverschluss.gearscope.network.DamageReductionResponsePayload;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -25,26 +29,34 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Damage reduction per damage type (rows of resistances.json), computed on the client like the server applies it:
- * for each row a test damage source of that damage type (from the client's registry, no attacker) is checked
- * against every source; the factors multiply, total reduction = 1 - product. Sources:
- * <ul>
+ * Damage reduction per damage type (rows of resistances.json), computed like the server applies it: for each row a
+ * test damage source of that damage type (from the client's registry, no attacker) is checked against every source;
+ * the factors multiply, total reduction = 1 - product. Sources, in the order the game applies them:
+ * <ol>
+ * <li>attribute sources from resistances.json;</li>
  * <li>item sources ({@link ItemResistanceProvider}, Apotheosis) on the items Apotheosis looks at: main hand, off
  * hand and the four armor slots (LivingEntity.getAllSlots), plus accessory slots per "accessory_slots";</li>
- * <li>attribute sources from resistances.json.</li>
- * </ul>
- * The result is cached and only recomputed when equipment, accessories, source attribute values, the loaded
- * resistances.json or the world change.
+ * <li>armor: not part of the total because it depends on the size of the hit, see {@link Armor};</li>
+ * <li>the Resistance effect;</li>
+ * <li>protection enchantments.</li>
+ * </ol>
+ * Protection and armor come from the server ({@link ServerReductions}). The result is cached and only recomputed when
+ * equipment, accessories, armor, max health, the Resistance effect, source attribute values, the loaded
+ * resistances.json, the server's answer or the world change.
  */
 public final class Resistances {
     private static final EquipmentSlot[] ITEM_SLOTS = {
@@ -52,6 +64,9 @@ public final class Resistances {
     };
     private static final DecimalFormat TOTAL_FORMAT = new DecimalFormat("0.0", DecimalFormatSymbols.getInstance(Locale.ROOT));
     private static final DecimalFormat SOURCE_FORMAT = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
+    private static final String PENDING_TEXT = "…";
+    // Hits that are reduced to nothing before the armor still need a size to ask for.
+    private static final double MIN_HIT = 0.01;
     private static final DecimalFormat VALUE_FORMAT = new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
     public enum SourceKind {
@@ -60,7 +75,11 @@ public final class Resistances {
         /** On an item in an accessory slot (Apotheosis); counted only with accessory_slots "count". */
         ACCESSORY,
         /** An attribute source from resistances.json. */
-        ATTRIBUTE
+        ATTRIBUTE,
+        /** The Resistance effect. */
+        EFFECT,
+        /** All protection enchantments together (their points add up). */
+        PROTECTION
     }
 
     /** Where an item source sits: the slot's name, the item in it and the name of the affix or gem. */
@@ -71,26 +90,63 @@ public final class Resistances {
     public record AttributeValue(Holder<Attribute> attribute, double value) {
     }
 
+    /** @param max cap of the protection formula if {@code points} is above it, otherwise 0 */
+    public record Protection(float points, int max) {
+    }
+
+    /**
+     * What armor does against a row's damage.
+     *
+     * @param value    armor points as the game counts them (rounded down)
+     * @param bypassed the damage type ignores armor; no hits then
+     */
+    public record Armor(int value, double toughness, boolean bypassed, List<ArmorHit> hits) {
+    }
+
+    /**
+     * @param share          the hit as a share of the player's max health
+     * @param damage         the hit before any reduction
+     * @param armorReduction what armor takes off what arrives at it
+     * @param totalReduction everything together
+     */
+    public record ArmorHit(double share, double damage, double armorReduction, double totalReduction) {
+    }
+
     /**
      * @param factor     damage factor (1 - reduction)
      * @param counted    whether it is part of the row's total (accessory sources with "info" are not)
      * @param item       ITEM / ACCESSORY: slot, item and name; null otherwise
      * @param attributes ATTRIBUTE: the attributes behind the factor; empty otherwise
      * @param allDamage  ATTRIBUTE: applies to every damage type (Spell Engine's "damage taken")
+     * @param effect     EFFECT: the active effect; null otherwise
+     * @param protection PROTECTION: the points; null otherwise
      */
     public record Source(double factor, SourceKind kind, boolean counted, @Nullable ItemOrigin item, List<AttributeValue> attributes,
-            boolean allDamage) {
+            boolean allDamage, @Nullable MobEffectInstance effect, @Nullable Protection protection) {
         static Source item(ItemOrigin item, double factor, SourceKind kind, boolean counted) {
-            return new Source(factor, kind, counted, item, List.of(), false);
+            return new Source(factor, kind, counted, item, List.of(), false, null, null);
         }
 
         static Source attribute(List<AttributeValue> attributes, double factor, boolean allDamage) {
-            return new Source(factor, SourceKind.ATTRIBUTE, true, null, List.copyOf(attributes), allDamage);
+            return new Source(factor, SourceKind.ATTRIBUTE, true, null, List.copyOf(attributes), allDamage, null, null);
+        }
+
+        static Source effect(MobEffectInstance effect, double factor) {
+            return new Source(factor, SourceKind.EFFECT, true, null, List.of(), false, effect, null);
+        }
+
+        static Source protection(Protection protection, double factor) {
+            return new Source(factor, SourceKind.PROTECTION, true, null, List.of(), false, null, protection);
         }
     }
 
-    /** @param reduction total reduction, 1 - product of the counted factors (negative = more damage) */
-    public record Row(ResistanceDefinitions.RowDefinition definition, double reduction, List<Source> sources) {
+    /**
+     * @param reduction total reduction without armor, 1 - product of the counted factors (negative = more damage)
+     * @param armor     null without armor, with showArmor off and for group headings
+     * @param pending   the server has not answered yet, so the value is not known
+     */
+    public record Row(ResistanceDefinitions.RowDefinition definition, double reduction, List<Source> sources, @Nullable Armor armor,
+            boolean pending) {
         public Component name() {
             return nameOf(this.definition);
         }
@@ -98,6 +154,14 @@ public final class Resistances {
         /** Reduction in tenths of a percent, as displayed. */
         public long displayed() {
             return Math.round(this.reduction * 1000.0);
+        }
+
+        public String valueText() {
+            return this.pending ? PENDING_TEXT : totalText(this.reduction);
+        }
+
+        private boolean armorBypassed() {
+            return this.armor != null && this.armor.bypassed();
         }
     }
 
@@ -136,7 +200,7 @@ public final class Resistances {
     private static volatile int generation;
     @Nullable
     private static List<Row> cached;
-    private static long cachedSignature;
+    private static long cachedKey;
 
     private Resistances() {
     }
@@ -154,12 +218,36 @@ public final class Resistances {
         return itemProvider != ItemResistanceProvider.NONE;
     }
 
-    /** All rows whose damage type exists, in order; recomputed only when something relevant changed. */
+    /** Once per tick while the display is visible: asks the server for its part when something changed. */
+    public static void tickVisible(Player player) {
+        ServerReductions.tick(signature(player), id -> request(player, id));
+    }
+
+    public static void receive(DamageReductionResponsePayload payload) {
+        ServerReductions.receive(payload);
+    }
+
+    /** Forgets the server's answer (left the world). */
+    public static void reset() {
+        ServerReductions.reset();
+        cached = null;
+    }
+
+    /**
+     * All rows whose damage type exists, in order; recomputed only when something relevant changed. After a change the
+     * old rows stay until the server has answered, so values do not jump twice.
+     */
     public static List<Row> rows(Player player) {
         long signature = signature(player);
-        if (cached == null || signature != cachedSignature) {
-            cached = compute(player);
-            cachedSignature = signature;
+        boolean waiting = ServerReductions.isWaiting(signature);
+        if (waiting && ServerReductions.hasAnswer() && cached != null) {
+            return cached;
+        }
+        boolean pending = waiting && !ServerReductions.hasAnswer();
+        long key = (signature * 31 + ServerReductions.version()) * 31 + (pending ? 1 : 0);
+        if (cached == null || key != cachedKey) {
+            cached = compute(player, pending);
+            cachedKey = key;
         }
         return cached;
     }
@@ -170,8 +258,8 @@ public final class Resistances {
      * <li>damage type rows with a source (or all with showZero); their sub rows right after them, only if the value
      * differs from the parent (or showAllSchools and the parent is shown). A visible sub row always brings its
      * parent, so the indentation is unambiguous;</li>
-     * <li>groups ("group": true): one row with the common value if all members are equal (and not showAllSchools),
-     * otherwise a heading followed by the members. Hidden if no member exists or nothing would be shown.</li>
+     * <li>groups ("group": true): one row with the common value if all members are equal, also in whether they ignore
+     * armor (and not showAllSchools), otherwise a heading followed by the members. Hidden if no member exists or nothing would be shown.</li>
      * </ul>
      */
     public static List<VisibleRow> visibleRows(List<Row> rows, boolean showZero, boolean showAllSchools) {
@@ -232,17 +320,18 @@ public final class Resistances {
         boolean allEqual = true;
         boolean anySource = false;
         for (Row member : members) {
-            allEqual &= member.displayed() == members.get(0).displayed();
+            allEqual &= member.displayed() == members.get(0).displayed() && member.armorBypassed() == members.get(0).armorBypassed();
             anySource |= !member.sources().isEmpty();
         }
         if (allEqual && !showAllSchools) {
             if (showZero || anySource) {
                 Row first = members.get(0);
-                result.add(new VisibleRow(new Row(group, first.reduction(), first.sources()), Display.GROUP, List.copyOf(members), null));
+                Row combined = new Row(group, first.reduction(), first.sources(), first.armor(), first.pending());
+                result.add(new VisibleRow(combined, Display.GROUP, List.copyOf(members), null));
             }
             return;
         }
-        Row heading = new Row(group, 0.0, List.of());
+        Row heading = new Row(group, 0.0, List.of(), null, false);
         List<VisibleRow> children = new ArrayList<>();
         for (Row member : members) {
             if (showZero || !member.sources().isEmpty()) {
@@ -281,17 +370,23 @@ public final class Resistances {
         hash = hash * 31 + Minecraft.getInstance().options.languageCode.hashCode();
         hash = hash * 31 + System.identityHashCode(player);
         hash = hash * 31 + System.identityHashCode(player.level());
-        if (hasItemProvider()) {
-            for (EquipmentSlot slot : ITEM_SLOTS) {
-                hash = hash * 31 + ItemStack.hashItemAndComponents(player.getItemBySlot(slot));
-            }
-            if (definitions.accessorySlots() != ResistanceDefinitions.AccessorySlots.IGNORE) {
-                for (AccessorySlotSource.EquippedAccessory accessory : GearscopeServices.slotSource().equippedAccessories(player)) {
-                    hash = hash * 31 + accessory.slotTranslationKey().hashCode();
-                    hash = hash * 31 + ItemStack.hashItemAndComponents(accessory.stack());
-                }
+        // Also without an item provider: the enchantments decide about the protection points.
+        for (EquipmentSlot slot : ITEM_SLOTS) {
+            hash = hash * 31 + ItemStack.hashItemAndComponents(player.getItemBySlot(slot));
+        }
+        if (hasItemProvider() && definitions.accessorySlots() != ResistanceDefinitions.AccessorySlots.IGNORE) {
+            for (AccessorySlotSource.EquippedAccessory accessory : GearscopeServices.slotSource().equippedAccessories(player)) {
+                hash = hash * 31 + accessory.slotTranslationKey().hashCode();
+                hash = hash * 31 + ItemStack.hashItemAndComponents(accessory.stack());
             }
         }
+        hash = hash * 31 + player.getArmorValue();
+        hash = hash * 31 + Double.hashCode(player.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
+        hash = hash * 31 + Float.hashCode(player.getMaxHealth());
+        MobEffectInstance resistance = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        hash = hash * 31 + (resistance != null ? resistance.getAmplifier() : -1);
+        hash = hash * 31 + (GearscopeClientConfig.RESISTANCE_SHOW_ARMOR.get() ? 1 : 0);
+        hash = hash * 31 + GearscopeClientConfig.armorHits().hashCode();
         for (ResistanceDefinitions.AttributeSource source : definitions.attributeSources()) {
             hash = hash * 31 + Double.hashCode(attributeValue(player, source.attribute()));
             if (source.type() == ResistanceDefinitions.SourceType.SPELL_POWER_RESISTANCE) {
@@ -310,7 +405,18 @@ public final class Resistances {
             return Double.NaN;
         }
         AttributeInstance instance = player.getAttribute(holder.get());
-        return instance != null ? instance.getValue() : Double.NaN;
+        return instance != null ? value(instance) : Double.NaN;
+    }
+
+    /** The attribute's value; the server's one if it does not sync the attribute (Spell Engine's damage_taken). */
+    private static double value(AttributeInstance instance) {
+        if (!instance.getAttribute().value().isClientSyncable()) {
+            Double value = instance.getAttribute().unwrapKey().map(key -> ServerReductions.attribute(key.location())).orElse(null);
+            if (value != null) {
+                return value;
+            }
+        }
+        return instance.getValue();
     }
 
     /**
@@ -408,7 +514,92 @@ public final class Resistances {
         return Component.literal(definition.autoName() != null ? definition.autoName() : definition.id());
     }
 
-    private static List<Row> compute(Player player) {
+    /** A damage type row with everything that acts before armor; computed without the server. */
+    private record LocalRow(ResistanceDefinitions.RowDefinition definition, DamageSource damageSource, List<Source> sources) {
+        double factor() {
+            return product(this.sources);
+        }
+    }
+
+    /** Product of the counted factors. */
+    private static double product(List<Source> sources) {
+        double product = 1.0;
+        for (Source source : sources) {
+            if (source.counted()) {
+                product *= source.factor();
+            }
+        }
+        return product;
+    }
+
+    private static DamageReductionRequestPayload request(Player player, int id) {
+        List<Double> shares = armorShares(player);
+        Map<ResourceLocation, DamageReductionRequestPayload.Query> queries = new LinkedHashMap<>();
+        for (LocalRow row : localRows(player)) {
+            List<Float> hits = new ArrayList<>();
+            if (!row.damageSource().is(DamageTypeTags.BYPASSES_ARMOR)) {
+                for (double share : shares) {
+                    hits.add((float) Math.max(MIN_HIT, share * player.getMaxHealth() * row.factor()));
+                }
+            }
+            queries.putIfAbsent(row.definition().damageType(), new DamageReductionRequestPayload.Query(row.definition().damageType(), hits));
+        }
+        Set<ResourceLocation> attributes = new LinkedHashSet<>();
+        for (ResistanceDefinitions.AttributeSource source : ResistancesLoader.definitions().attributeSources()) {
+            if (BuiltInRegistries.ATTRIBUTE.getHolder(source.attribute()).filter(holder -> !holder.value().isClientSyncable()).isPresent()) {
+                attributes.add(source.attribute());
+            }
+        }
+        return new DamageReductionRequestPayload(id,
+                queries.values().stream().limit(DamageReductionRequestPayload.MAX_QUERIES).toList(),
+                attributes.stream().limit(DamageReductionRequestPayload.MAX_ATTRIBUTES).toList());
+    }
+
+    /** Hits of the armor table as shares of the max health; empty if armor is not shown. */
+    private static List<Double> armorShares(Player player) {
+        return GearscopeClientConfig.RESISTANCE_SHOW_ARMOR.get() && player.getArmorValue() > 0 ? GearscopeClientConfig.armorHits() : List.of();
+    }
+
+    private static List<Row> compute(Player player, boolean pending) {
+        List<Double> shares = armorShares(player);
+        MobEffectInstance resistance = player.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        List<Row> rows = new ArrayList<>();
+        for (LocalRow local : localRows(player)) {
+            DamageSource damageSource = local.damageSource();
+            DamageReductionResponsePayload.Answer answer = ServerReductions.answer(local.definition().damageType());
+            List<Source> afterArmor = new ArrayList<>();
+            // Same conditions and formula as LivingEntity.getDamageAfterMagicAbsorb.
+            if (resistance != null && !damageSource.is(DamageTypeTags.BYPASSES_EFFECTS) && !damageSource.is(DamageTypeTags.BYPASSES_RESISTANCE)) {
+                afterArmor.add(Source.effect(resistance, Math.max(0.0, 1.0 - (resistance.getAmplifier() + 1) * 0.2)));
+            }
+            if (answer != null && answer.points() > 0.0F) {
+                afterArmor.add(Source.protection(new Protection(answer.points(), answer.maxPoints()), answer.protectionFactor()));
+            }
+
+            double fixed = local.factor() * product(afterArmor);
+            List<Source> sources = new ArrayList<>(local.sources());
+            sources.addAll(afterArmor);
+            rows.add(new Row(local.definition(), 1.0 - fixed, List.copyOf(sources),
+                    shares.isEmpty() ? null : armor(player, damageSource, shares, answer, fixed), pending));
+        }
+        return List.copyOf(rows);
+    }
+
+    /** @param fixed damage factor of everything but the armor */
+    private static Armor armor(Player player, DamageSource damageSource, List<Double> shares,
+            @Nullable DamageReductionResponsePayload.Answer answer, double fixed) {
+        boolean bypassed = damageSource.is(DamageTypeTags.BYPASSES_ARMOR);
+        List<ArmorHit> hits = new ArrayList<>();
+        if (!bypassed && answer != null && answer.armorFactors().size() == shares.size()) {
+            for (int i = 0; i < shares.size(); i++) {
+                double factor = answer.armorFactors().get(i);
+                hits.add(new ArmorHit(shares.get(i), shares.get(i) * player.getMaxHealth(), 1.0 - factor, 1.0 - fixed * factor));
+            }
+        }
+        return new Armor(player.getArmorValue(), player.getAttributeValue(Attributes.ARMOR_TOUGHNESS), bypassed, List.copyOf(hits));
+    }
+
+    private static List<LocalRow> localRows(Player player) {
         ResistanceDefinitions definitions = ResistancesLoader.definitions();
         Optional<? extends Registry<DamageType>> damageTypes = player.level().registryAccess().registry(Registries.DAMAGE_TYPE);
         if (damageTypes.isEmpty()) {
@@ -419,7 +610,7 @@ public final class Resistances {
                 ? GearscopeServices.slotSource().equippedAccessories(player) : List.of();
         boolean countAccessories = definitions.accessorySlots() == ResistanceDefinitions.AccessorySlots.COUNT;
 
-        List<Row> rows = new ArrayList<>();
+        List<LocalRow> rows = new ArrayList<>();
         List<ResistanceDefinitions.RowDefinition> rowDefinitions = new ArrayList<>(definitions.rows());
         rowDefinitions.addAll(automaticMembers(definitions.rows(), damageTypes.get()));
         for (ResistanceDefinitions.RowDefinition definition : rowDefinitions) {
@@ -435,6 +626,8 @@ public final class Resistances {
             }
             DamageSource damageSource = new DamageSource(damageType.get());
             List<Source> sources = new ArrayList<>();
+            // Attributes act when the damage starts (falls: even before), Apotheosis' items after that.
+            addAttributeSources(player, definitions.attributeSources(), damageSource, sources);
             for (EquipmentSlot slot : ITEM_SLOTS) {
                 ItemStack stack = player.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
@@ -448,15 +641,7 @@ public final class Resistances {
                 itemProvider.collect(accessory.stack(), damageSource, player, (name, factor) -> sources.add(
                         Source.item(new ItemOrigin(slotName, accessory.stack(), name), factor, SourceKind.ACCESSORY, countAccessories)));
             }
-            addAttributeSources(player, definitions.attributeSources(), damageSource, sources);
-
-            double product = 1.0;
-            for (Source source : sources) {
-                if (source.counted()) {
-                    product *= source.factor();
-                }
-            }
-            rows.add(new Row(definition, 1.0 - product, List.copyOf(sources)));
+            rows.add(new LocalRow(definition, damageSource, List.copyOf(sources)));
         }
         return List.copyOf(rows);
     }
@@ -498,9 +683,10 @@ public final class Resistances {
                             && !damageSource.is(TagKey.create(Registries.DAMAGE_TYPE, definition.damageTag())))) {
                         continue;
                     }
-                    double factor = Math.max(0.0, instance.getValue());
+                    double value = value(instance);
+                    double factor = Math.max(0.0, value);
                     if (factor != 1.0) {
-                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), instance.getValue())), factor, false));
+                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), value)), factor, false));
                     }
                 }
                 case SPELL_ENGINE_DAMAGE_TAKEN -> {
@@ -509,9 +695,10 @@ public final class Resistances {
                     if (instance == null || base == 0.0) {
                         continue;
                     }
-                    double factor = Math.max(0.0, instance.getValue() / base);
+                    double value = value(instance);
+                    double factor = Math.max(0.0, value / base);
                     if (factor != 1.0) {
-                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), instance.getValue())), factor, true));
+                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), value)), factor, true));
                     }
                 }
             }
@@ -538,6 +725,11 @@ public final class Resistances {
     /** An attribute value with up to two decimals. */
     static String valueText(double value) {
         return VALUE_FORMAT.format(value);
+    }
+
+    /** The size of a hit: "20", "12.5". */
+    static String damageText(double damage) {
+        return SOURCE_FORMAT.format(damage);
     }
 
     static Component translatedOr(String key, String fallback) {

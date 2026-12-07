@@ -122,15 +122,18 @@ The total damage reduction per damage type: Physical, Projectile, Fire (Burning)
 and, with Spell Power, Spells. The spell schools (Arcane, Fire, Frost, Soul, Lightning) are combined into one "Spells"
 row and only listed separately when their values differ.
 
-- Computed on the client exactly like the server applies it: a test damage source per damage type is checked against
-  every source, and the reductions multiply (10 % + 8 % + 5 % = 21.3 %, not 23 %).
-- Sources: **Apotheosis** damage reduction affixes and gems on the items in hand and armor slots (custom affixes of
+- Computed exactly like the server applies it: a test damage source per damage type is checked against every source,
+  and the reductions multiply (10 % + 8 % + 5 % = 21.3 %, not 23 %).
+- Sources: all **protection enchantments**, the **Resistance effect**, **Apotheosis** damage reduction affixes and gems on the items in hand and armor slots (custom affixes of
   that type from any datapack are found automatically), **Spell Power**'s spell resistance, the vanilla **fall damage
   multiplier** and **Spell Engine**'s "Damage Taken". Without these mods, the rows just show what exists.
+- **Armor** has its own block in the tooltip, because it helps less the bigger the hit: for hits of a quarter, half and
+  all of your max health it shows what armor takes off and the total reduction. Formulas changed by Apothic Attributes
+  (including the server's config) are used.
 - Apotheosis reductions on items in accessory slots have no effect (Apotheosis only looks at hands and armor);
   they are listed in grey in the tooltip.
-- Hovering a row shows what it covers, every source with its share, how they combine and, for item sources, that
-  damage bypassing invulnerability or enchantments (void, `/kill`) is not reduced.
+- Hovering a row shows what it covers, every source with its share, how they combine and that void damage and `/kill`
+  ignore gear and the Resistance effect.
 - Spell schools come from the tag `spell_power:all`, so add-on schools (e.g. Water, Earth, Air, Nature from More RPG
   Library) appear automatically.
 - Rows get an icon: the matching attribute icon from attribute icon resource packs (same as in the attribute list),
@@ -165,6 +168,8 @@ Client config `config/gearscope-client.toml`:
 | `resistances` | `showZero` | Also show damage types with 0 % (default `false`) |
 | `resistances` | `showAllSchools` | Always list every entry of a group (e.g. the spell schools) separately and always show sub rows (default `false`) |
 | `resistances` | `attributesInResists` | Attributes that are resistance sources: `MOVE` (only in the resistance display), `COPY` (default, both places) or `OFF` (only in the attribute list, still counted) |
+| `resistances` | `showArmor` | Show in the tooltip of a damage type what your armor does against it (default `true`) |
+| `resistances` | `armorHits` | Example hits for armor in the tooltip, as shares of your max health: 1 to 5 values between 0.05 and 5 (default `[0.25, 0.5, 1.0]`) |
 | `attributes` | `hideUnchanged` | Only show attributes whose value differs from the base value (also the checkbox on the scroll) |
 | `attributes` | `collapsedGroups` | Collapsed attribute groups (group ids, also set by clicking a group header) |
 | `attributes` | `hiddenAttributes` | Attributes that are never shown: `minecraft:generic.luck`, `some_mod:*`, `!some_mod:visible_one`. With Apothic Attributes, its "Hidden Attributes" list applies in addition |

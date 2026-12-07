@@ -19,9 +19,14 @@ public final class GearscopeClientConfig {
     public static final ModConfigSpec.BooleanValue RESISTANCE_SHOW_ZERO;
     public static final ModConfigSpec.BooleanValue RESISTANCE_SHOW_ALL_SCHOOLS;
     public static final ModConfigSpec.EnumValue<AttributesInResists> ATTRIBUTES_IN_RESISTS;
+    public static final ModConfigSpec.BooleanValue RESISTANCE_SHOW_ARMOR;
+    public static final ModConfigSpec.ConfigValue<List<? extends Double>> ARMOR_HITS;
     public static final ModConfigSpec.BooleanValue HIDE_UNCHANGED;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> COLLAPSED_GROUPS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_ATTRIBUTES;
+
+    private static final int MAX_ARMOR_HITS = 5;
+    private static final List<Double> DEFAULT_ARMOR_HITS = List.of(0.25, 0.5, 1.0);
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -54,7 +59,7 @@ public final class GearscopeClientConfig {
                         "OFF          - no effect display.")
                 .defineEnum("display", EffectDisplayMode.SCROLL_TAB);
         builder.pop();
-        builder.comment("Damage reductions (Apotheosis affixes and gems, Spell Power resistance, ...) on the Gearscope screen.",
+        builder.comment("Damage reductions (protection, armor, Apotheosis affixes and gems, Spell Power resistance, ...) on the Gearscope screen.",
                 "Which damage types and sources are shown is set in assets/gearscope/gearscope/resistances.json.").push("resistances");
         RESISTANCE_DISPLAY = builder
                 .comment("SCROLL_TAB   - a \"Resists\" tab next to \"Attributes\" (and \"Effects\") at the top of the attribute",
@@ -79,6 +84,14 @@ public final class GearscopeClientConfig {
                         "COPY - shown in both places.",
                         "OFF  - only in the attribute list (their values still count in the resistance totals).")
                 .defineEnum("attributesInResists", AttributesInResists.COPY);
+        RESISTANCE_SHOW_ARMOR = builder
+                .comment("Show in the tooltip of a damage type what your armor does against it")
+                .define("showArmor", true);
+        ARMOR_HITS = builder
+                .comment("Armor helps less against bigger hits, so the tooltip lists some hits as examples: shares of your max",
+                        "health (0.25 = a hit for a quarter of your max health). 1 to 5 values between 0.05 and 5.")
+                .defineList(List.of("armorHits"), () -> DEFAULT_ARMOR_HITS, () -> 1.0, GearscopeClientConfig::isArmorHit,
+                        ModConfigSpec.Range.of(1, MAX_ARMOR_HITS));
         builder.pop();
         builder.comment("Attribute list on the Gearscope screen").push("attributes");
         HIDE_UNCHANGED = builder
@@ -99,6 +112,18 @@ public final class GearscopeClientConfig {
     }
 
     private GearscopeClientConfig() {
+    }
+
+    // TOML reads "1" as an integer.
+    private static boolean isArmorHit(Object value) {
+        return value instanceof Number number && number.doubleValue() >= 0.05 && number.doubleValue() <= 5.0;
+    }
+
+    /** The hits of the armor table as shares of the max health, ascending. */
+    public static List<Double> armorHits() {
+        List<?> values = ARMOR_HITS.get();
+        return values.stream().filter(GearscopeClientConfig::isArmorHit).map(value -> ((Number) value).doubleValue())
+                .distinct().sorted().limit(MAX_ARMOR_HITS).toList();
     }
 
     public static boolean isCollapsed(String groupId) {

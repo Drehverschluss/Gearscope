@@ -5,6 +5,7 @@ import com.drehverschluss.gearscope.compat.inventorysorter.InventorySorterCompat
 import com.drehverschluss.gearscope.compat.quark.QuarkCompat;
 import com.drehverschluss.gearscope.menu.GearscopeMenuOpener;
 import com.drehverschluss.gearscope.menu.GearscopeMenuTypes;
+import com.drehverschluss.gearscope.network.DamageReductionResponder;
 import com.drehverschluss.gearscope.network.GearscopeNetworking;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +27,7 @@ public class Gearscope {
         GearscopeMenuTypes.MENU_TYPES.register(modEventBus);
         modEventBus.addListener(GearscopeNetworking::registerPayloads);
         NeoForge.EVENT_BUS.addListener(GearscopeMenuOpener::onServerTick);
+        NeoForge.EVENT_BUS.addListener(DamageReductionResponder::onServerTick);
 
         // Accessories is optional; its classes are only touched when it is installed.
         if (ModList.get().isLoaded(AccessoriesCompat.MOD_ID)) {

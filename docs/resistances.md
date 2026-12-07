@@ -7,9 +7,9 @@ client assets) can override it like any other asset.
 
 ## How the values are computed
 
-For every row Gearscope builds a test damage source of the row's damage type on the client (from the
-client's damage type registry, without an attacker) and asks every known source whether it reduces
-that damage. The reductions multiply, exactly like the server applies them:
+For every row Gearscope builds a test damage source of the row's damage type (without an attacker)
+and asks every known source whether it reduces that damage. The reductions multiply, exactly like
+the server applies them:
 
 ```
 total reduction = 1 - (factor_1 × factor_2 × ...)      factor = 1 - reduction of one source
@@ -26,10 +26,42 @@ Sources:
   (void, `/kill`).
 - **Accessory slots** (Accessories installed): see `accessory_slots` below.
 - **Attribute sources** listed in `attribute_sources`.
+- **Resistance effect** (potions, beacons, ...): 20 % per level.
+- **Protection**: the protection points of all enchantments together (Protection, Fire Protection,
+  Feather Falling, Spell Power's Magic Protection and every other enchantment with the effect
+  component `minecraft:damage_protection`), plus points that Apotheosis affixes and gems add. Points
+  add up, so they are one source.
+
+**Armor** is not part of the row's value, because its effect depends on the size of the hit. The
+tooltip shows it separately, see [Armor](#armor).
 
 Damage type tags are checked at runtime, so tags added by datapacks (or KubeJS) are respected.
-The result is cached and recomputed when equipment, accessories, source attributes, damage type
-tags or this file change.
+The result is cached and recomputed when equipment, accessories, armor, max health, the Resistance
+effect, source attributes, damage type tags or this file change.
+
+### The order of the game
+
+Every hit goes through these steps. The tooltip lists its sources in the same order.
+
+| Step | What acts | Skipped by damage types in |
+|---|---|---|
+| 1 | Fall damage multiplier (sets how big the fall damage is, so `/damage ... minecraft:fall` skips it) | |
+| 2 | Spell Resistance and Spell Engine's "Damage Taken" | |
+| 3 | Apotheosis affixes and gems | `minecraft:bypasses_invulnerability`, `minecraft:bypasses_enchantments` |
+| 4 | Armor | `minecraft:bypasses_armor` |
+| 5 | Resistance effect | `minecraft:bypasses_resistance`, `minecraft:bypasses_effects` |
+| 6 | Protection | `minecraft:bypasses_enchantments`, `minecraft:bypasses_effects` |
+
+Not included: shields, absorption hearts, dodging, armor or protection piercing of an attacker, and
+special effects of other mods.
+
+### What the server computes
+
+Enchantment conditions can only be checked on the server, and the armor and protection formulas can
+be changed by mods there (Apothic Attributes replaces both and has config options for them). So the
+client asks the server for protection and armor while the resistance display is visible: when
+something changes, and once per second. Until the first answer arrives the rows show "…". Attribute
+sources that are not synced to the client are sent the same way.
 
 ## Format
 
@@ -119,7 +151,7 @@ automatically. Gearscope ships names and descriptions for water, earth, air and 
 
 A group combines related damage types that usually have the same value, such as the spell schools:
 
-- **All members have the same value** (rounded to 0.1 %) and `showAllSchools = false`: one row with the group's
+- **All members have the same value** (rounded to 0.1 %), armor helps against all or none of them, and `showAllSchools = false`: one row with the group's
   name and that value. Its tooltip lists the damage types it covers (icon and name) and the sources.
 - **Values differ**, or `showAllSchools = true`: the group's name as a heading without value, the members indented
   below it with their own values. `showZero` applies to every member; the heading is shown while at least one member
@@ -170,8 +202,9 @@ Default rows:
 | `multiplier` | The attribute value itself (e.g. fall damage multiplier 0.5 = 50 % reduction; values above 1 are shown as a negative reduction in red). |
 | `spell_engine_damage_taken` | Attribute value / its default value (Spell Engine's "Damage Taken", base 100), for all damage. |
 
-Attribute values are read from the player on the client. Attributes the server does not sync to
-the client (e.g. `spell_engine:damage_taken` in Spell Engine 1.10.9) always show their base value.
+Attribute values are read from the player on the client. The values of attributes that are not synced
+to the client (e.g. `spell_engine:damage_taken` in Spell Engine 1.10.9 without Apothic Attributes)
+are requested from the server.
 
 With client config `[resistances] attributesInResists`:
 
@@ -189,9 +222,26 @@ Hovering a row shows, from top to bottom:
 - the description (`gearscope.resist.<id>.desc`) and, for groups, the damage types they cover. The title already says
   what the row is about, so short descriptions work best;
 - one line per source: the item with its slot and the affix or gem name, or the attribute with its value, and the
-  reduction on the right. Names that do not fit end with "…";
+  reduction on the right. Names that do not fit end with "…". Then the Resistance effect with its level and
+  Protection with its points; points above the cap of the formula are shown as "48 points (max 34)" (20 in vanilla,
+  34 with Apothic Attributes' default formula);
 - with two or more counted sources, what is left of 100 damage after each of them ("100 damage → 80 → 72 → 66.2");
-- with item sources, a note that void damage and `/kill` ignore them.
+- what armor does, see below;
+- with item sources, Protection or the Resistance effect, a note that void damage and `/kill` ignore them.
+
+### Armor
+
+With armor on and `[resistances] showArmor = true` (default):
+
+- If armor works against the damage type: your armor and toughness, and a small table of example hits. "Hit" is the
+  size of the hit as a share of your max health and in damage, "Armor" what armor takes off the part that reaches it,
+  "Total" everything together. Neighboring hits with the same result share a line.
+- If the damage type is in `minecraft:bypasses_armor`: the line "Armor doesn't help here". The optional translation key
+  `gearscope.resist.<id>.armor_note` replaces it for a single row or group. Gearscope uses it for `fire`, whose test
+  damage is burning: "Armor only helps in fire or lava, not against burning".
+
+The example hits are set with `[resistances] armorHits`: 1 to 5 shares of the max health between 0.05 and 5, default
+`[0.25, 0.5, 1.0]`. Armor points are rounded down like the game does.
 
 ## Translation keys
 
@@ -199,6 +249,7 @@ Hovering a row shows, from top to bottom:
 |---|---|
 | `gearscope.resist.<id>` | Row name. |
 | `gearscope.resist.<id>.desc` | Description in the row tooltip. |
+| `gearscope.resist.<id>.armor_note` | Optional: replaces "Armor doesn't help here" in the tooltip of this row or group. |
 | `gearscope.resist.title` | "Resists" tab. |
 | `gearscope.group.resistances` | "Resistances" group (display `SCROLL_GROUP`). |
 | `gearscope.resist.none` | Empty "Resists" tab. |
@@ -214,7 +265,7 @@ Power damage types to `neoforge:is_magic` (so Apotheosis "Magic" affixes also re
 
 ```json
 {
-  "gearscope.resist.magic.desc": "Reduces magic damage, including all spells. Armor does not help against magic.",
+  "gearscope.resist.magic.desc": "Reduces magic damage, including all spells.",
   "gearscope.resist.spells.desc": "Reduces damage from spells. Includes all Magic reductions."
 }
 ```

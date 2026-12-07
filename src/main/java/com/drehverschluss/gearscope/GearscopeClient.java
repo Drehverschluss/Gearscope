@@ -22,6 +22,7 @@ import com.drehverschluss.gearscope.compat.quark.QuarkCompat;
 import com.drehverschluss.gearscope.compat.sophisticatedbackpacks.SophisticatedBackpacksCompat;
 import com.drehverschluss.gearscope.core.GearscopeServices;
 import com.drehverschluss.gearscope.menu.GearscopeMenuTypes;
+import com.drehverschluss.gearscope.network.GearscopeNetworking;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -29,6 +30,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
@@ -80,6 +82,8 @@ public class GearscopeClient {
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onClientTick);
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onLoggingOut);
         NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> Resistances.invalidate());
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> Resistances.reset());
+        GearscopeNetworking.setDamageReductionReceiver(Resistances::receive);
     }
 
     private static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
