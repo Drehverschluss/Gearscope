@@ -15,7 +15,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Holder;
@@ -24,7 +23,6 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -54,7 +52,6 @@ public final class Resistances {
     };
     private static final DecimalFormat TOTAL_FORMAT = new DecimalFormat("0.0", DecimalFormatSymbols.getInstance(Locale.ROOT));
     private static final DecimalFormat SOURCE_FORMAT = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
-    private static final DecimalFormat FACTOR_FORMAT = new DecimalFormat("0.00#", DecimalFormatSymbols.getInstance(Locale.ROOT));
     private static final DecimalFormat VALUE_FORMAT = new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
     public enum SourceKind {
@@ -66,11 +63,30 @@ public final class Resistances {
         ATTRIBUTE
     }
 
+    /** Where an item source sits: the slot's name, the item in it and the name of the affix or gem. */
+    public record ItemOrigin(Component slot, ItemStack stack, Component name) {
+    }
+
+    /** An attribute of an attribute source with the player's value. */
+    public record AttributeValue(Holder<Attribute> attribute, double value) {
+    }
+
     /**
-     * @param factor  damage factor (1 - reduction)
-     * @param counted whether it is part of the row's total (accessory sources with "info" are not)
+     * @param factor     damage factor (1 - reduction)
+     * @param counted    whether it is part of the row's total (accessory sources with "info" are not)
+     * @param item       ITEM / ACCESSORY: slot, item and name; null otherwise
+     * @param attributes ATTRIBUTE: the attributes behind the factor; empty otherwise
+     * @param allDamage  ATTRIBUTE: applies to every damage type (Spell Engine's "damage taken")
      */
-    public record Source(Component label, double factor, SourceKind kind, boolean counted) {
+    public record Source(double factor, SourceKind kind, boolean counted, @Nullable ItemOrigin item, List<AttributeValue> attributes,
+            boolean allDamage) {
+        static Source item(ItemOrigin item, double factor, SourceKind kind, boolean counted) {
+            return new Source(factor, kind, counted, item, List.of(), false);
+        }
+
+        static Source attribute(List<AttributeValue> attributes, double factor, boolean allDamage) {
+            return new Source(factor, SourceKind.ATTRIBUTE, true, null, List.copyOf(attributes), allDamage);
+        }
     }
 
     /** @param reduction total reduction, 1 - product of the counted factors (negative = more damage) */
@@ -102,7 +118,7 @@ public final class Resistances {
      *
      * @param row     the damage type row; for GROUP the group with the members' common value and the first member's
      *                sources, for GROUP_HEADING the group without value or sources
-     * @param members GROUP / GROUP_HEADING: the group's damage type rows (for "Applies to"); empty otherwise
+     * @param members GROUP / GROUP_HEADING: the group's damage type rows (listed in the tooltip); empty otherwise
      * @param parent  CHILD: the group or parent row it belongs to (named in the tooltip title); null otherwise
      */
     public record VisibleRow(Row row, Display display, List<Row> members, @Nullable Row parent) {
@@ -423,15 +439,14 @@ public final class Resistances {
                 ItemStack stack = player.getItemBySlot(slot);
                 if (!stack.isEmpty()) {
                     Component slotName = Component.translatable("gearscope.resist.slot." + slot.getName());
-                    itemProvider.collect(stack, damageSource, player, (name, factor) -> sources.add(new Source(
-                            Component.translatable("gearscope.resist.tooltip.item_source", slotName, name), factor, SourceKind.ITEM, true)));
+                    itemProvider.collect(stack, damageSource, player, (name, factor) -> sources.add(
+                            Source.item(new ItemOrigin(slotName, stack, name), factor, SourceKind.ITEM, true)));
                 }
             }
             for (AccessorySlotSource.EquippedAccessory accessory : accessories) {
                 Component slotName = Component.translatable(accessory.slotTranslationKey());
-                itemProvider.collect(accessory.stack(), damageSource, player, (name, factor) -> sources.add(new Source(
-                        Component.translatable("gearscope.resist.tooltip.item_source", slotName, name), factor, SourceKind.ACCESSORY,
-                        countAccessories)));
+                itemProvider.collect(accessory.stack(), damageSource, player, (name, factor) -> sources.add(
+                        Source.item(new ItemOrigin(slotName, accessory.stack(), name), factor, SourceKind.ACCESSORY, countAccessories)));
             }
             addAttributeSources(player, definitions.attributeSources(), damageSource, sources);
 
@@ -465,16 +480,17 @@ public final class Resistances {
                     if (factor == 1.0) {
                         continue;
                     }
-                    List<Component> names = new ArrayList<>();
+                    List<AttributeValue> attributes = new ArrayList<>();
                     for (SpellPowerBridge.Entry entry : SpellPowerBridge.entries()) {
                         AttributeInstance instance = player.getAttribute(entry.attribute());
                         if (instance != null && damageSource.is(entry.damageTypes())) {
-                            names.add(attributeLabel(entry.attribute(), instance.getValue()));
+                            attributes.add(new AttributeValue(entry.attribute(), instance.getValue()));
                         }
                     }
-                    Component label = names.isEmpty() ? attributeLabel(holder.get(), attributeValue(player, definition.attribute()))
-                            : joined(names);
-                    sources.add(new Source(label, factor, SourceKind.ATTRIBUTE, true));
+                    if (attributes.isEmpty()) {
+                        attributes.add(new AttributeValue(holder.get(), attributeValue(player, definition.attribute())));
+                    }
+                    sources.add(Source.attribute(attributes, factor, false));
                 }
                 case MULTIPLIER -> {
                     AttributeInstance instance = player.getAttribute(holder.get());
@@ -484,7 +500,7 @@ public final class Resistances {
                     }
                     double factor = Math.max(0.0, instance.getValue());
                     if (factor != 1.0) {
-                        sources.add(new Source(attributeLabel(holder.get(), instance.getValue()), factor, SourceKind.ATTRIBUTE, true));
+                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), instance.getValue())), factor, false));
                     }
                 }
                 case SPELL_ENGINE_DAMAGE_TAKEN -> {
@@ -495,27 +511,11 @@ public final class Resistances {
                     }
                     double factor = Math.max(0.0, instance.getValue() / base);
                     if (factor != 1.0) {
-                        sources.add(new Source(Component.translatable("gearscope.resist.tooltip.all_damage",
-                                attributeLabel(holder.get(), instance.getValue())), factor, SourceKind.ATTRIBUTE, true));
+                        sources.add(Source.attribute(List.of(new AttributeValue(holder.get(), instance.getValue())), factor, true));
                     }
                 }
             }
         }
-    }
-
-    private static Component attributeLabel(Holder<Attribute> attribute, double value) {
-        return Component.translatable(attribute.value().getDescriptionId()).append(" " + VALUE_FORMAT.format(value));
-    }
-
-    private static Component joined(List<Component> parts) {
-        MutableComponent result = Component.empty();
-        for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) {
-                result.append(", ");
-            }
-            result.append(parts.get(i));
-        }
-        return result;
     }
 
     // --- Text ---
@@ -526,105 +526,18 @@ public final class Resistances {
     }
 
     /** "10 %" / "33.3 %" (decimal only when needed). */
-    private static String sourceText(double reduction) {
+    static String sourceText(double reduction) {
         return SOURCE_FORMAT.format(Math.round(reduction * 1000.0) / 10.0) + " %";
     }
 
-    /**
-     * The tooltip of a visible row: title, description, (groups) the damage types it covers, sources, how they combine
-     * and (with Apotheosis sources) the bypass note. A group heading only shows description and covered damage types.
-     */
-    public static List<Component> tooltip(VisibleRow visible, AttributesInResists attributesMode, int betterColor, int worseColor) {
-        Row row = visible.row();
-        List<Component> lines = new ArrayList<>();
-        if (visible.hasValue()) {
-            Component value = colored(totalText(row.reduction()), row.reduction(), betterColor, worseColor);
-            lines.add(visible.parent() != null
-                    ? Component.translatable("gearscope.resist.tooltip.title_child", visible.parent().name(), row.name(), value)
-                    : Component.translatable("gearscope.resist.tooltip.title", row.name(), value));
-        }
-        String descKey = row.definition().descKey();
-        if (I18n.exists(descKey)) {
-            lines.add(Component.translatable(descKey).withStyle(ChatFormatting.GRAY));
-        } else if (row.definition().automatic()) {
-            lines.add(Component.translatable("gearscope.resist.school.desc", row.name()).withStyle(ChatFormatting.GRAY));
-        }
-        if (!visible.members().isEmpty()) {
-            List<Component> names = new ArrayList<>();
-            for (Row member : visible.members()) {
-                names.add(member.name());
-            }
-            lines.add(Component.translatable("gearscope.resist.tooltip.applies_to", joined(names)).withStyle(ChatFormatting.GRAY));
-        }
-        if (!visible.hasValue()) {
-            return lines;
-        }
-
-        List<Source> shown = new ArrayList<>();
-        double attributeProduct = 1.0;
-        boolean anyAttribute = false;
-        boolean apotheosis = false;
-        List<Double> counted = new ArrayList<>();
-        for (Source source : row.sources()) {
-            if (source.counted()) {
-                counted.add(source.factor());
-            }
-            if (source.kind() != SourceKind.ATTRIBUTE) {
-                apotheosis = true;
-            }
-            if (source.kind() == SourceKind.ATTRIBUTE && attributesMode == AttributesInResists.OFF) {
-                attributeProduct *= source.factor();
-                anyAttribute = true;
-            } else {
-                shown.add(source);
-            }
-        }
-        if (row.sources().isEmpty()) {
-            lines.add(Component.translatable("gearscope.resist.tooltip.no_sources").withStyle(ChatFormatting.GRAY));
-        }
-        for (Source source : shown) {
-            double reduction = 1.0 - source.factor();
-            if (source.counted()) {
-                lines.add(Component.literal(" ").append(source.label()).append(": ")
-                        .append(colored(sourceText(reduction), reduction, betterColor, worseColor)));
-            } else {
-                lines.add(Component.literal(" ").append(source.label()).append(": " + sourceText(reduction) + " ")
-                        .append(Component.translatable("gearscope.resist.tooltip.no_effect_in_accessory_slots"))
-                        .withStyle(ChatFormatting.GRAY));
-            }
-        }
-        if (anyAttribute) {
-            double reduction = 1.0 - attributeProduct;
-            lines.add(Component.literal(" ").append(Component.translatable("gearscope.resist.tooltip.attributes")).append(": ")
-                    .append(colored(sourceText(reduction), reduction, betterColor, worseColor)));
-        }
-        if (counted.size() >= 2) {
-            StringBuilder formula = new StringBuilder("1 - (");
-            for (int i = 0; i < counted.size(); i++) {
-                if (i > 0) {
-                    formula.append(" \u00d7 ");
-                }
-                formula.append(FACTOR_FORMAT.format(counted.get(i)));
-            }
-            formula.append(')');
-            lines.add(Component.translatable("gearscope.resist.tooltip.multiply").withStyle(ChatFormatting.GRAY));
-            lines.add(Component.literal(" " + formula).withStyle(ChatFormatting.GRAY));
-        }
-        if (apotheosis) {
-            lines.add(Component.translatable("gearscope.resist.tooltip.bypass").withStyle(ChatFormatting.GRAY));
-        }
-        return lines;
+    /** What is left of 100 damage ("66.2"), rounded so that it adds up to 100 with {@link #totalText}. */
+    static String remainingText(double reduction) {
+        return SOURCE_FORMAT.format((1000 - Math.round(reduction * 1000.0)) / 10.0);
     }
 
-    private static Component colored(String text, double reduction, int betterColor, int worseColor) {
-        MutableComponent component = Component.literal(text);
-        long displayed = Math.round(reduction * 1000.0);
-        if (displayed > 0) {
-            component.withColor(betterColor & 0xFFFFFF);
-        } else if (displayed < 0) {
-            component.withColor(worseColor & 0xFFFFFF);
-        }
-        return component;
+    /** An attribute value with up to two decimals. */
+    static String valueText(double value) {
+        return VALUE_FORMAT.format(value);
     }
 
     static Component translatedOr(String key, String fallback) {

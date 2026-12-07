@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 public record ResistanceDefinitions(AccessorySlots accessorySlots, List<RowDefinition> rows, List<AttributeSource> attributeSources) {
     /** How damage reductions on items in accessory slots are treated. */
     public enum AccessorySlots {
-        /** Listed in the tooltip (grey, "no effect in accessory slots"), not counted. */
+        /** Listed in the tooltip (dark grey, "accessory slot, not counted"), not counted. */
         INFO,
         /** Counted like armor. */
         COUNT,

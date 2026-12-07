@@ -8,6 +8,7 @@ import com.drehverschluss.gearscope.client.TabStyle;
 import com.drehverschluss.gearscope.client.resistances.AttributesInResists;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDefinitions;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDisplayMode;
+import com.drehverschluss.gearscope.client.resistances.ResistanceTooltip;
 import com.drehverschluss.gearscope.client.resistances.Resistances;
 import com.drehverschluss.gearscope.core.GearscopeLayout;
 import java.util.ArrayList;
@@ -38,7 +39,6 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -99,10 +99,6 @@ public final class AttributeListPanel {
     private record ResistRow(Resistances.VisibleRow visible, @Nullable RowIcon icon) implements Row {
     }
 
-    /** Resolved icon of a resistance row: exactly one of texture, glyph (from an icon pack's attribute name) or item. */
-    private record RowIcon(@Nullable ResourceLocation texture, @Nullable FormattedText glyph, @Nullable ItemStack item) {
-    }
-
     /** A tab of the tab bar at the top of the scroll; icon and/or text. */
     private record Tab(int view, int x, int width, boolean icon, boolean text) {
     }
@@ -141,6 +137,25 @@ public final class AttributeListPanel {
     private List<Resistances.VisibleRow> resists = List.of();
     private final Map<String, ItemStack> displayStacks = new HashMap<>();
     private final Map<ResourceLocation, Boolean> textureExists = new HashMap<>();
+    private final ResistanceTooltip.Icons tooltipIcons = new ResistanceTooltip.Icons() {
+        @Override
+        @Nullable
+        public RowIcon row(Resistances.Row row, @Nullable Resistances.Row parent) {
+            return AttributeListPanel.this.resistIcon(row, parent);
+        }
+
+        @Override
+        @Nullable
+        public RowIcon attribute(Holder<Attribute> attribute) {
+            return AttributeListPanel.this.attributeIcon(id(attribute));
+        }
+    };
+    // Last resistance tooltip and what it was built for.
+    @Nullable
+    private ResistRow tooltipRow;
+    @Nullable
+    private AttributesInResists tooltipAttributesMode;
+    private List<ClientTooltipComponent> tooltipLines = List.of();
 
     public AttributeListPanel(GearscopeLayout layout) {
         this.layout = layout;
@@ -285,7 +300,7 @@ public final class AttributeListPanel {
         } else if (this.view() == VIEW_RESISTS) {
             // Resists tab: only the damage types, without a group header.
             for (Resistances.VisibleRow resist : this.resists) {
-                newRows.add(new ResistRow(resist, this.resistIcon(resist)));
+                newRows.add(new ResistRow(resist, this.resistIcon(resist.row(), resist.parent())));
                 tops.add(height);
                 height += this.layout.attrRowHeight;
             }
@@ -320,7 +335,7 @@ public final class AttributeListPanel {
                     }
                 } else {
                     for (Resistances.VisibleRow resist : this.resists) {
-                        newRows.add(new ResistRow(resist, this.resistIcon(resist)));
+                        newRows.add(new ResistRow(resist, this.resistIcon(resist.row(), resist.parent())));
                         tops.add(height);
                         height += this.layout.attrRowHeight;
                     }
@@ -408,9 +423,8 @@ public final class AttributeListPanel {
      * member of a group without an own icon gets the group's icon. Null if nothing exists.
      */
     @Nullable
-    private RowIcon resistIcon(Resistances.VisibleRow visible) {
-        RowIcon icon = this.resolveIcon(visible.row().definition().icon());
-        Resistances.Row parent = visible.parent();
+    private RowIcon resistIcon(Resistances.Row row, @Nullable Resistances.Row parent) {
+        RowIcon icon = this.resolveIcon(row.definition().icon());
         if (icon == null && parent != null && parent.definition().group()) {
             icon = this.resolveIcon(parent.definition().icon());
         }
@@ -423,16 +437,9 @@ public final class AttributeListPanel {
             return null;
         }
         if (icon.attribute() != null) {
-            ResourceLocation texture = this.attributeIconTexture(icon.attribute());
-            if (texture != null) {
-                return new RowIcon(texture, null, null);
-            }
-            Optional<Holder.Reference<Attribute>> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(icon.attribute());
-            if (attribute.isPresent()) {
-                FormattedText glyph = AttributeNameIcons.split(Component.translatable(attribute.get().value().getDescriptionId())).icon();
-                if (glyph != null) {
-                    return new RowIcon(null, glyph, null);
-                }
+            RowIcon attributeIcon = this.attributeIcon(icon.attribute());
+            if (attributeIcon != null) {
+                return attributeIcon;
             }
         }
         if (icon.texture() != null && this.textureExists(icon.texture())) {
@@ -443,6 +450,21 @@ public final class AttributeListPanel {
             return new RowIcon(null, null, this.displayStack(icon.item(), Potions.HARMING));
         }
         return null;
+    }
+
+    /** An attribute's icon as in the attribute list: the attribute_icon texture or the glyph in its name; null if neither exists. */
+    @Nullable
+    private RowIcon attributeIcon(ResourceLocation attributeId) {
+        ResourceLocation texture = this.attributeIconTexture(attributeId);
+        if (texture != null) {
+            return new RowIcon(texture, null, null);
+        }
+        Optional<Holder.Reference<Attribute>> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(attributeId);
+        if (attribute.isEmpty()) {
+            return null;
+        }
+        FormattedText glyph = AttributeNameIcons.split(Component.translatable(attribute.get().value().getDescriptionId())).icon();
+        return glyph != null ? new RowIcon(null, glyph, null) : null;
     }
 
     private boolean textureExists(ResourceLocation texture) {
@@ -458,18 +480,6 @@ public final class AttributeListPanel {
             }
             return stack;
         });
-    }
-
-    /**
-     * Draws a display-only item. Uses renderItem, not renderFakeItem, and no item decorations: mods such as RarityCore
-     * hook renderFakeItem / renderItemDecorations to draw a rarity background, which belongs to real slots only.
-     */
-    private void renderDisplayItem(GuiGraphics guiGraphics, ItemStack stack, int x, int y, int size) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(x, y, 0.0F);
-        guiGraphics.pose().scale(size / 16.0F, size / 16.0F, 1.0F);
-        guiGraphics.renderItem(stack, 0, 0);
-        guiGraphics.pose().popPose();
     }
 
     /**
@@ -674,15 +684,7 @@ public final class AttributeListPanel {
         // Icon column like the attribute rows (indented with the name for sub rows).
         RowIcon icon = row.icon();
         if (icon != null) {
-            int size = this.layout.attrIconSize;
-            int iconX = x1 + indent;
-            if (icon.texture() != null) {
-                guiGraphics.blit(icon.texture(), iconX, y, size, size, 0, 0, 1, 1, 1, 1);
-            } else if (icon.glyph() != null) {
-                guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(icon.glyph()), iconX, y + 1, COLOR_TEXT, false);
-            } else if (icon.item() != null) {
-                this.renderDisplayItem(guiGraphics, icon.item(), iconX, y, size);
-            }
+            icon.draw(guiGraphics, this.font, x1 + indent, y, this.layout.attrIconSize, y + 1, COLOR_TEXT);
         }
 
         int nameX = x1 + this.layout.attrIconSize + 2 + indent;
@@ -751,7 +753,7 @@ public final class AttributeListPanel {
         if (icon != null && icon.texture() != null) {
             guiGraphics.blit(icon.texture(), x, y, size, size, 0, 0, 1, 1, 1, 1);
         } else {
-            this.renderDisplayItem(guiGraphics, this.tabIcon(view), x, y, size);
+            RowIcon.drawItem(guiGraphics, this.tabIcon(view), x, y, size);
         }
     }
 
@@ -944,11 +946,7 @@ public final class AttributeListPanel {
         }
         Row hovered = this.rowAt(left, top, mouseX, mouseY);
         if (hovered instanceof ResistRow row) {
-            List<FormattedCharSequence> lines = new ArrayList<>();
-            for (Component line : Resistances.tooltip(row.visible(), GearscopeClientConfig.ATTRIBUTES_IN_RESISTS.get(), COLOR_BETTER, COLOR_WORSE)) {
-                lines.addAll(this.font.split(line, TOOLTIP_MAX_WIDTH));
-            }
-            guiGraphics.renderTooltip(this.font, lines, mouseX, mouseY);
+            guiGraphics.renderTooltipInternal(this.font, this.resistTooltip(row), mouseX, mouseY, ResistanceTooltip.POSITIONER);
         } else if (hovered instanceof EffectRow row) {
             guiGraphics.renderTooltip(this.font, ActiveEffects.tooltip(row.effect(), this.font), mouseX, mouseY);
         } else if (hovered instanceof AttributeRow row) {
@@ -957,6 +955,17 @@ public final class AttributeListPanel {
                 guiGraphics.renderTooltipInternal(this.font, tooltip, mouseX, mouseY, DefaultTooltipPositioner.INSTANCE);
             }
         }
+    }
+
+    /** The row's tooltip, kept until the list is rebuilt (every few ticks and on every change) or the config changes. */
+    private List<ClientTooltipComponent> resistTooltip(ResistRow row) {
+        AttributesInResists attributesMode = GearscopeClientConfig.ATTRIBUTES_IN_RESISTS.get();
+        if (row != this.tooltipRow || attributesMode != this.tooltipAttributesMode) {
+            this.tooltipRow = row;
+            this.tooltipAttributesMode = attributesMode;
+            this.tooltipLines = ResistanceTooltip.build(row.visible(), attributesMode, this.font, this.tooltipIcons);
+        }
+        return this.tooltipLines;
     }
 
     // --- Layout helpers ---

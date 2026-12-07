@@ -59,6 +59,11 @@ public final class GearscopeStyle {
     public static final int BADGE_FILL = 0xFF7A1E18;
     public static final int BADGE_TEXT = 0xFFFFFFFF;
 
+    // Tooltips (dark background; the ATTR_ colors above are made for the parchment and hard to read there).
+    public static final int TOOLTIP_BETTER = 0xFF55FF55;
+    public static final int TOOLTIP_WORSE = 0xFFFF5555;
+    public static final int TOOLTIP_SEPARATOR = 0xFF3A2A5A;
+
     private GearscopeStyle() {
     }
 }

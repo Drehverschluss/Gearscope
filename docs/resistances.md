@@ -62,7 +62,7 @@ its affixes and gems to the hand and armor slots, not to accessory slots.
 
 | Value | Meaning |
 |---|---|
-| `info` (default) | Listed in the tooltip in grey with "(no effect in accessory slots)", not counted. |
+| `info` (default) | Listed in the tooltip in dark grey with "accessory slot, not counted", not counted. |
 | `count` | Counted like armor (for packs that make them work in accessory slots). |
 | `ignore` | Accessory slots are not looked at. |
 
@@ -120,13 +120,13 @@ automatically. Gearscope ships names and descriptions for water, earth, air and 
 A group combines related damage types that usually have the same value, such as the spell schools:
 
 - **All members have the same value** (rounded to 0.1 %) and `showAllSchools = false`: one row with the group's
-  name and that value. Its tooltip lists the damage types it covers ("Applies to: Arcane, Fire, ...") and the sources.
+  name and that value. Its tooltip lists the damage types it covers (icon and name) and the sources.
 - **Values differ**, or `showAllSchools = true`: the group's name as a heading without value, the members indented
   below it with their own values. `showZero` applies to every member; the heading is shown while at least one member
   is shown. The heading's tooltip shows the description and the covered damage types.
 - A group without existing members (mod not installed) or with nothing to show (all 0 %, `showZero = false`) is hidden.
-- The tooltip title of a member names its group ("Spells – Lightning Damage Reduction: 50.0 %"), so it cannot be
-  confused with a top-level row of the same name. Sub rows of a normal row name their parent row the same way.
+- The tooltip title of a member names its group ("Spells › Lightning"), so it cannot be confused with a top-level
+  row of the same name. Sub rows of a normal row name their parent row the same way.
 
 Example, a pack's own group:
 
@@ -180,6 +180,18 @@ With client config `[resistances] attributesInResists`:
 - `COPY` (default) shows them in both places;
 - `OFF` shows them only in the attribute list. The resistance tooltip then sums them up in one
   "Attributes" line; they still count in the totals.
+
+## Tooltip
+
+Hovering a row shows, from top to bottom:
+
+- the row's icon, its name and the total on the right (green: less damage, red: more damage);
+- the description (`gearscope.resist.<id>.desc`) and, for groups, the damage types they cover. The title already says
+  what the row is about, so short descriptions work best;
+- one line per source: the item with its slot and the affix or gem name, or the attribute with its value, and the
+  reduction on the right. Names that do not fit end with "…";
+- with two or more counted sources, what is left of 100 damage after each of them ("100 damage → 80 → 72 → 66.2");
+- with item sources, a note that void damage and `/kill` ignore them.
 
 ## Translation keys
 

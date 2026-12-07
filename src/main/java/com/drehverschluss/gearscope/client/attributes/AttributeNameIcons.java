@@ -13,19 +13,20 @@ import net.minecraft.network.chat.Style;
  * "§f\uDB80\uDCFF §rAttack Damage" (Icons) or "§f\uD833\uDD03§r Attack Damage" (RPG Series Icons). The list
  * shows icons in its own column, so it splits such a glyph off the name: leading formatting codes, one icon
  * code point (private use, unassigned or symbol) and the whitespace after it. Leading "%" signs are dropped
- * from the name as well (see {@link #nameFrom}); this is only used for the list, never for tooltips.
+ * from the name as well (see {@link #nameFrom}); this is only used where there is an
+ * icon column (the list and the resistance tooltip), never for the attribute tooltip.
  */
-final class AttributeNameIcons {
+public final class AttributeNameIcons {
     private static final char FORMATTING_PREFIX = '\u00A7';
 
     /** The icon part (formatting codes + glyph), if any, and the remaining name; styles are preserved. */
-    record Split(@Nullable FormattedText icon, FormattedText name) {
+    public record Split(@Nullable FormattedText icon, FormattedText name) {
     }
 
     private AttributeNameIcons() {
     }
 
-    static Split split(Component name) {
+    public static Split split(Component name) {
         StringBuilder text = new StringBuilder();
         List<Style> styles = new ArrayList<>();
         name.visit((style, part) -> {

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+NeoForge 1.21.1 · client & server
+
+**Resistance tooltip**
+
+- The tooltip of the resistance rows has a new, tidier layout: icon, name and total at the top, then a short description, the sources and the calculation, separated by thin lines.
+- Every source has its own line with the item (or attribute icon), the slot, the affix or gem name and its share on the right.
+- Reductions on items in accessory slots are dimmed and marked as "accessory slot, not counted".
+- The formula is replaced by a simple chain that shows what is left of 100 damage after each source, e.g. "100 damage → 80 → 72 → 66.2".
+- Groups such as "Spells" list their schools with icons.
+- Green and red values are now easy to read on the dark tooltip background, and the descriptions are shorter.
+
 ## 0.3.0
 
 NeoForge 1.21.1 · client & server
