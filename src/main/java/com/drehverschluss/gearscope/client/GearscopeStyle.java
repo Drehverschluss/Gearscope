@@ -8,7 +8,8 @@ import com.drehverschluss.gearscope.client.style.StyleColor;
  * every style.
  */
 public final class GearscopeStyle {
-    // Slot textures are 18x18 pixel art, drawn 1:1 without filtering, 1 px left/up of the item position.
+    // Size of the effect tile frame texture (and the default slot size); slot textures are pixel art, drawn 1:1 without
+    // filtering, centered on the item area (see StyleDefinition#slotFrame).
     public static final int SLOT_TEXTURE_SIZE = 18;
 
     // Tooltips (dark background in every style; the attribute colors of a style are made for its background).

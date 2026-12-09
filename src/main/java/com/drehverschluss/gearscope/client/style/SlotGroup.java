@@ -10,8 +10,10 @@ public enum SlotGroup {
     /** The four armor slots (and the cosmetic armor slots in their place). */
     ARMOR("armor"),
     OFFHAND("offhand"),
-    /** Accessory slots with a fixed place around the figure, including the side strips. */
+    /** Accessory slots with a fixed place around the figure (the side strips too, unless "strips" is set). */
     PLACES("places"),
+    /** Accessory slots at the places named strip_... (the two side strips); falls back to "places" when not set. */
+    STRIPS("strips"),
     /** Accessory slots in the group tabs below the figure. */
     TAB_SLOTS("tab_slots"),
     /** The 9 x 3 inventory. */

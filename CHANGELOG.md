@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.1
+
+NeoForge 1.21.1 · client & server
+
+**Hudscope style reworked**
+
+- The frames of the slots now lie outside the slots, so items and the highlight under the mouse no longer cover the bronze edge, and the slots at the edge of a field are as big as the ones in the middle.
+- The side strips, the tab slots and the hotbar are recessed fields now, like the inventory.
+- The crafting grid no longer sits on the copper corner of the frame.
+- Slightly different arrangement: the places around the figure have a bit more room, the group tabs sit between the copper corners, and Polymorph's recipe button is right next to the crafting result.
+- The other styles look exactly as before.
+
+**For style makers**
+
+- `"layout"` in a style file: a style can bring its own positions in the same format as `layout.json`. They are applied on top of `layout.json` and only for that style. When you switch styles with Gearscope open, every slot moves to its new place; nothing on your cursor, in the crafting grid or in your slots moves anywhere.
+- `"slot_size"`: slot textures can be bigger than 18 × 18 (an even number up to 32) and are drawn centered on the slot, so a frame can lie outside the slot.
+- `"slot_cosmetic_tray"`: an 18 × 18 texture for cosmetic slots inside a recessed field.
+- New slot group `"strips"` for the two side strips; without it they keep using `"places"`.
+- Format and tips: [docs/styles.md](docs/styles.md).
+- F3+T no longer closes an open Gearscope screen; it moves the slots to the reloaded positions instead.
+
+No network changes: 0.5.1 works together with a 0.4.0 or 0.5.0 server or client.
+
 ## 0.5.0
 
 NeoForge 1.21.1 · client & server

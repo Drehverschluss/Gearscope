@@ -1,6 +1,7 @@
 package com.drehverschluss.gearscope.client.style;
 
 import com.drehverschluss.gearscope.Gearscope;
+import com.drehverschluss.gearscope.client.LayoutLoader;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -150,7 +151,30 @@ public final class StylesLoader extends SimplePreparableReloadListener<Map<Resou
                     this.warn("colors", "expected an object");
                 }
             }
-            return new StyleDefinition(id, name, description, order, background, linear, slot, slotCosmetic, groups, colors);
+            int slotSize = StyleDefinition.CELL_SIZE;
+            if (root.has("slot_size")) {
+                JsonElement element = root.get("slot_size");
+                int value = element instanceof JsonPrimitive primitive && primitive.isNumber() ? primitive.getAsInt() : -1;
+                if (value >= StyleDefinition.CELL_SIZE && value <= StyleDefinition.MAX_SLOT_SIZE && value % 2 == 0
+                        && element.getAsDouble() == value) {
+                    slotSize = value;
+                } else {
+                    this.warn("slot_size", "expected an even whole number from " + StyleDefinition.CELL_SIZE + " to "
+                            + StyleDefinition.MAX_SLOT_SIZE);
+                }
+            }
+            ResourceLocation slotCosmeticTray = root.has("slot_cosmetic_tray") ? this.texture(root.get("slot_cosmetic_tray"), "slot_cosmetic_tray") : null;
+
+            JsonObject layout = null;
+            if (root.has("layout")) {
+                if (root.get("layout").isJsonObject()) {
+                    layout = LayoutLoader.checkStyleLayout(root.getAsJsonObject("layout"), this.file);
+                } else {
+                    this.warn("layout", "expected an object");
+                }
+            }
+            return new StyleDefinition(id, name, description, order, background, linear, slot, slotCosmetic, groups, colors,
+                    slotSize, slotCosmeticTray, layout);
         }
 
         @Nullable

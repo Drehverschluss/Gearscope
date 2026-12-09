@@ -1,5 +1,6 @@
 package com.drehverschluss.gearscope;
 
+import com.drehverschluss.gearscope.client.ActiveLayout;
 import com.drehverschluss.gearscope.client.GearscopeClientConfig;
 import com.drehverschluss.gearscope.client.GearscopeKeyMappings;
 import com.drehverschluss.gearscope.client.GearscopeModButtons;
@@ -24,6 +25,7 @@ import com.drehverschluss.gearscope.compat.polymorph.PolymorphCompat;
 import com.drehverschluss.gearscope.compat.quark.QuarkClientCompat;
 import com.drehverschluss.gearscope.compat.quark.QuarkCompat;
 import com.drehverschluss.gearscope.compat.sophisticatedbackpacks.SophisticatedBackpacksCompat;
+import com.drehverschluss.gearscope.core.GearscopeLayout;
 import com.drehverschluss.gearscope.core.GearscopeServices;
 import com.drehverschluss.gearscope.menu.GearscopeMenuTypes;
 import com.drehverschluss.gearscope.network.GearscopeNetworking;
@@ -48,6 +50,8 @@ public class GearscopeClient {
         container.registerConfig(ModConfig.Type.CLIENT, GearscopeClientConfig.SPEC);
         container.registerExtensionPoint(IConfigScreenFactory.class, GearscopeConfigScreen::create);
         GearscopeServices.setSlotPlacer(new GearscopeSlotPlacer());
+        // Positions: defaults, then layout.json, then the "layout" of the active style.
+        GearscopeLayout.setSource(ActiveLayout::current);
         // First in the mod button row, before the buttons of other mods.
         GearscopeModButtons.register(new StyleButton());
 

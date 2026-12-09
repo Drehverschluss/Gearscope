@@ -22,8 +22,7 @@ public final class GearscopeSlotPlacer implements AccessorySlotPlacer {
     private final Set<String> warnedUnknownPlaces = ConcurrentHashMap.newKeySet();
 
     @Override
-    public List<AccessoryPlacement> place(List<AccessorySlotSpec> specs) {
-        GearscopeLayout layout = GearscopeLayout.current();
+    public List<AccessoryPlacement> place(List<AccessorySlotSpec> specs, GearscopeLayout layout) {
         Map<String, List<String>> slotPlaces = SlotPlacesLoader.slotPlaces();
         Set<String> takenPlaces = new HashSet<>();
         Map<String, Integer> tabCounts = new HashMap<>();
@@ -40,7 +39,7 @@ public final class GearscopeSlotPlacer implements AccessorySlotPlacer {
                     place = layout.place(candidate);
                     if (place == null) {
                         if (this.warnedUnknownPlaces.add(candidate)) {
-                            Gearscope.LOGGER.warn("slot_places.json uses place '{}' (slot type '{}') which layout.json does not define",
+                            Gearscope.LOGGER.warn("slot_places.json uses place '{}' (slot type '{}') which layout.json and the active style do not define",
                                     candidate, spec.slotName());
                         }
                         continue;

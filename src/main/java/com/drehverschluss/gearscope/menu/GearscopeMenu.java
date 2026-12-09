@@ -77,6 +77,8 @@ public class GearscopeMenu extends AbstractContainerMenu {
     private final ResultContainer resultSlots;
     private final List<AccessorySlotSpec> accessorySpecs;
     private final List<AccessoryEntry> accessoryEntries = new ArrayList<>();
+    // The layout the slot positions come from (client); the server always uses the defaults.
+    private GearscopeLayout layout;
     private final List<Slot> armorSlots = new ArrayList<>();
     private final List<Slot> cosmeticArmorSlots = new ArrayList<>();
     // End of all appended Accessories slots (accessory slots and cosmetic armor).
@@ -97,8 +99,9 @@ public class GearscopeMenu extends AbstractContainerMenu {
         this.craftSlots = new TransientCraftingContainer(this, 2, 2);
         this.resultSlots = new ResultContainer();
         this.accessorySpecs = List.copyOf(accessorySpecs);
-        // Slot positions only matter on the client (layout.json there); the server uses the defaults.
-        GearscopeLayout layout = GearscopeLayout.current();
+        // Slot positions only matter on the client (layout.json and the active style there); the server uses the defaults.
+        GearscopeLayout layout = this.player.level().isClientSide ? GearscopeLayout.current() : GearscopeLayout.DEFAULT;
+        this.layout = layout;
 
         // a) Crafting result + 2x2 grid.
         this.addSlot(new GearscopeResultSlot(this.player, this.craftSlots, this.resultSlots, 0,
@@ -161,7 +164,7 @@ public class GearscopeMenu extends AbstractContainerMenu {
         AccessorySlotSource source = GearscopeServices.slotSource();
         // Positions only matter on the client; the server always uses unplaced (0/0) slots.
         AccessorySlotPlacer placer = this.player.level().isClientSide ? GearscopeServices.slotPlacer() : AccessorySlotPlacer.NONE;
-        List<AccessoryPlacement> placements = placer.place(this.accessorySpecs);
+        List<AccessoryPlacement> placements = placer.place(this.accessorySpecs, this.layout);
 
         int placementIndex = 0;
         for (AccessorySlotSpec spec : this.accessorySpecs) {
@@ -184,6 +187,56 @@ public class GearscopeMenu extends AbstractContainerMenu {
 
     public List<AccessoryEntry> accessoryEntries() {
         return this.accessoryEntries;
+    }
+
+    /** The layout the slot positions come from. */
+    public GearscopeLayout layout() {
+        return this.layout;
+    }
+
+    /**
+     * Client only: moves every slot to its position in {@code newLayout} (the style or layout.json changed while the
+     * menu is open). Slots, their indices and their contents stay exactly as they are; accessory slots get new
+     * placements from the client's slot placer, so a slot can move between a fixed place and a group tab.
+     */
+    public void applyLayout(GearscopeLayout newLayout) {
+        this.layout = newLayout;
+        move(this.slots.get(RESULT_SLOT), newLayout.resultX, newLayout.resultY);
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 2; col++) {
+                move(this.slots.get(CRAFT_SLOT_START + col + row * 2), newLayout.craftX[col], newLayout.craftY[row]);
+            }
+        }
+        for (int i = 0; i < this.armorSlots.size(); i++) {
+            move(this.armorSlots.get(i), newLayout.armorX, newLayout.armorY[i]);
+        }
+        move(this.slots.get(OFFHAND_SLOT), newLayout.offhandX, newLayout.offhandY);
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                move(this.slots.get(INV_SLOT_START + col + row * 9), newLayout.inventoryX + col * newLayout.slotStep, newLayout.inventoryRowY[row]);
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            move(this.slots.get(HOTBAR_SLOT_START + col), newLayout.inventoryX + col * newLayout.slotStep, newLayout.hotbarY);
+        }
+        if (!this.accessorySpecs.isEmpty()) {
+            List<AccessoryPlacement> placements = GearscopeServices.slotPlacer().place(this.accessorySpecs, newLayout);
+            // Two entries (functional, cosmetic) per slot index, in the order of the placements.
+            for (int i = 0; i < this.accessoryEntries.size(); i++) {
+                AccessoryEntry entry = this.accessoryEntries.get(i);
+                AccessoryPlacement placement = i / 2 < placements.size() ? placements.get(i / 2) : AccessoryPlacement.UNPLACED;
+                move(entry.slot(), placement.x(), placement.y());
+                this.accessoryEntries.set(i, new AccessoryEntry(entry.slot(), entry.meta(), placement));
+            }
+        }
+        for (int i = 0; i < this.cosmeticArmorSlots.size(); i++) {
+            move(this.cosmeticArmorSlots.get(i), newLayout.armorX, newLayout.armorY[i]);
+        }
+    }
+
+    private static void move(Slot slot, int x, int y) {
+        slot.x = x;
+        slot.y = y;
     }
 
     /** The 4 vanilla armor slots (head, chest, legs, feet). */

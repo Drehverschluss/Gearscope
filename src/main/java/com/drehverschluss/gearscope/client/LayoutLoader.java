@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -23,47 +22,74 @@ import net.minecraft.util.profiling.ProfilerFiller;
 /**
  * Loads assets/gearscope/gearscope/layout.json (the topmost resource pack wins). Every missing entry keeps
  * its built-in default; invalid entries are reported in the log and replaced by the default as well. The
- * format is described in docs/layout.md.
+ * format is described in docs/layout.md. The same reading applies the "layout" section of a style file on top
+ * (see {@link ActiveLayout}).
  */
-public final class LayoutLoader extends SimplePreparableReloadListener<GearscopeLayout> {
+public final class LayoutLoader extends SimplePreparableReloadListener<JsonObject> {
     public static final ResourceLocation LOCATION = Gearscope.id("gearscope/layout.json");
+    // Sections a style's layout may not change: the screen size is shared, the background comes from the style file.
+    private static final List<String> NOT_IN_STYLES = List.of("screen", "background");
 
+    /** The parsed layout.json, or null when there is none (or it is broken); read and checked once per reload. */
     @Override
-    protected GearscopeLayout prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
+    @Nullable
+    protected JsonObject prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
         Optional<Resource> resource = resourceManager.getResource(LOCATION);
         if (resource.isEmpty()) {
             Gearscope.LOGGER.warn("{} not found; using the built-in layout", LOCATION);
-            return GearscopeLayout.DEFAULT;
+            return null;
         }
         try (Reader reader = resource.get().openAsReader()) {
             JsonElement root = JsonParser.parseReader(reader);
             if (!root.isJsonObject()) {
                 Gearscope.LOGGER.warn("{} is not a JSON object; using the built-in layout", LOCATION);
-                return GearscopeLayout.DEFAULT;
+                return null;
             }
-            GearscopeLayout.Builder builder = new GearscopeLayout.Builder();
-            new Reading(root.getAsJsonObject()).apply(builder);
-            return builder.build();
+            // Reported once here; ActiveLayout applies it again quietly whenever the style changes.
+            new Reading(root.getAsJsonObject(), LOCATION, true, false).apply(new GearscopeLayout.Builder());
+            return root.getAsJsonObject();
         } catch (Exception e) {
             Gearscope.LOGGER.warn("Failed to read {}; using the built-in layout", LOCATION, e);
-            return GearscopeLayout.DEFAULT;
+            return null;
         }
     }
 
     @Override
-    protected void apply(GearscopeLayout layout, ResourceManager resourceManager, ProfilerFiller profiler) {
-        GearscopeLayout.setCurrent(layout);
-        // An open screen was built with the old positions; close it instead of mixing two layouts.
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.execute(() -> {
-            if (minecraft.screen instanceof GearscopeScreen && minecraft.player != null) {
-                minecraft.player.closeContainer();
-            }
-        });
+    protected void apply(@Nullable JsonObject layout, ResourceManager resourceManager, ProfilerFiller profiler) {
+        // An open Gearscope screen moves its slots to the new positions once the reload is done (GearscopeScreen).
+        ActiveLayout.setLayoutJson(layout);
     }
 
-    /** Reads one layout.json; each value falls back to the builder's default when missing or invalid. */
-    private record Reading(JsonObject root) {
+    /**
+     * Checks the "layout" section of a style file and reports every problem with the file name. Returns the part that is
+     * used: everything except "screen" and "background".
+     */
+    public static JsonObject checkStyleLayout(JsonObject layout, ResourceLocation styleFile) {
+        JsonObject used = layout.deepCopy();
+        for (String section : NOT_IN_STYLES) {
+            if (used.remove(section) != null) {
+                Gearscope.LOGGER.warn("Style file {}: layout.{} is not used in a style (the screen size is the same for all styles, "
+                        + "the background comes from \"background\" of the style file)", styleFile, section);
+            }
+        }
+        new Reading(used, styleFile, true, true).apply(new GearscopeLayout.Builder());
+        return used;
+    }
+
+    /** Applies a layout.json (or a checked style layout) to {@code builder} without logging anything. */
+    static void applyQuietly(JsonObject layout, ResourceLocation source, boolean style, GearscopeLayout.Builder builder) {
+        new Reading(layout, source, false, style).apply(builder);
+    }
+
+    /**
+     * Reads one layout.json, or the "layout" of a style file; each value falls back to the builder's current value
+     * (the default, or for a style the value from layout.json) when missing or invalid.
+     *
+     * @param source file name for the log
+     * @param log    whether problems are reported
+     * @param style  whether this is a style's layout (different wording in the log)
+     */
+    private record Reading(JsonObject root, ResourceLocation source, boolean log, boolean style) {
         void apply(GearscopeLayout.Builder b) {
             JsonObject screen = this.section("screen");
             readInt(screen, "screen", "width", v -> b.screenWidth = v, 1);
@@ -229,7 +255,7 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
          * attributes.tab_order: unknown or repeated ids are ignored, missing ones are appended in their default order
          * (each with a warning).
          */
-        private static void readTabOrder(@Nullable JsonObject section, GearscopeLayout.Builder b) {
+        private void readTabOrder(@Nullable JsonObject section, GearscopeLayout.Builder b) {
             JsonElement element = section != null ? section.get("tab_order") : null;
             if (element == null) {
                 return;
@@ -243,23 +269,23 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             for (JsonElement entry : element.getAsJsonArray()) {
                 String id = entry.isJsonPrimitive() ? entry.getAsString() : String.valueOf(entry);
                 if (!known.contains(id)) {
-                    Gearscope.LOGGER.warn("{}: attributes.tab_order: unknown tab '{}' ignored (known: {})", LOCATION, id, String.join(", ", known));
+                    this.note("attributes.tab_order: unknown tab '" + id + "' ignored (known: " + String.join(", ", known) + ")");
                 } else if (order.contains(id)) {
-                    Gearscope.LOGGER.warn("{}: attributes.tab_order: tab '{}' listed twice, the second entry is ignored", LOCATION, id);
+                    this.note("attributes.tab_order: tab '" + id + "' listed twice, the second entry is ignored");
                 } else {
                     order.add(id);
                 }
             }
             for (String id : known) {
                 if (!order.contains(id)) {
-                    Gearscope.LOGGER.warn("{}: attributes.tab_order: tab '{}' missing, appended at the end", LOCATION, id);
+                    this.note("attributes.tab_order: tab '" + id + "' missing, appended at the end");
                     order.add(id);
                 }
             }
             b.attrTabOrder = List.copyOf(order);
         }
 
-        private static void readInt(@Nullable JsonObject section, String sectionName, String key, Consumer<Integer> setter, int min) {
+        private void readInt(@Nullable JsonObject section, String sectionName, String key, Consumer<Integer> setter, int min) {
             JsonElement element = section != null ? section.get(key) : null;
             if (element == null) {
                 return;
@@ -271,7 +297,7 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             }
         }
 
-        private static void readFloat(@Nullable JsonObject section, String sectionName, String key, Consumer<Float> setter) {
+        private void readFloat(@Nullable JsonObject section, String sectionName, String key, Consumer<Float> setter) {
             JsonElement element = section != null ? section.get(key) : null;
             if (element == null) {
                 return;
@@ -283,7 +309,7 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             }
         }
 
-        private static void readInts(@Nullable JsonObject section, String sectionName, String key, int length, Consumer<int[]> setter) {
+        private void readInts(@Nullable JsonObject section, String sectionName, String key, int length, Consumer<int[]> setter) {
             JsonElement element = section != null ? section.get(key) : null;
             if (element == null) {
                 return;
@@ -296,7 +322,7 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             }
         }
 
-        private static void readLocation(@Nullable JsonObject section, String sectionName, String key, Consumer<ResourceLocation> setter) {
+        private void readLocation(@Nullable JsonObject section, String sectionName, String key, Consumer<ResourceLocation> setter) {
             JsonElement element = section != null ? section.get(key) : null;
             if (element == null) {
                 return;
@@ -330,8 +356,18 @@ public final class LayoutLoader extends SimplePreparableReloadListener<Gearscope
             return values;
         }
 
-        private static void warn(String entry, String problem) {
-            Gearscope.LOGGER.warn("{}: invalid entry '{}' ({}); using the built-in default", LOCATION, entry, problem);
+        private void warn(String entry, String problem) {
+            if (this.log) {
+                String prefix = this.style ? "Style file {}: invalid entry 'layout.{}' ({}); keeping the value from layout.json"
+                        : "{}: invalid entry '{}' ({}); using the built-in default";
+                Gearscope.LOGGER.warn(prefix, this.source, entry, problem);
+            }
+        }
+
+        private void note(String message) {
+            if (this.log) {
+                Gearscope.LOGGER.warn(this.style ? "Style file {}: layout.{}" : "{}: {}", this.source, message);
+            }
         }
     }
 }

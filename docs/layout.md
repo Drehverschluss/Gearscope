@@ -12,8 +12,10 @@ layout; resource packs can override it like any other asset.
   so a pack only needs to list the values it changes.
 - Invalid entries (wrong type, negative values, wrong array length) are logged as a warning
   with the entry path (e.g. `player.scale`) and the default is used instead.
-- Reloading resources (F3+T) re-reads the file. An open Gearscope screen is closed so
-  that the menu is rebuilt with the new positions on the next open.
+- Reloading resources (F3+T) re-reads the file. An open Gearscope screen moves its slots
+  to the new positions; items on the cursor and in the crafting grid stay where they are.
+- A style can bring its own positions (a `layout` section in its style file, applied on
+  top of this file); see [styles.md](styles.md#own-positions-layout).
 - Slot places defined under `places` can be referenced by name in `slot_places.json`.
   A pack can move existing places or add new ones; unknown place names in
   `slot_places.json` are skipped with a single warning.

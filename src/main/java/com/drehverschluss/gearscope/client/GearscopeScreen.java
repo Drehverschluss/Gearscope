@@ -59,11 +59,14 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     private static final int RENDER_TOGGLE_OFFSET_Y = -2;
     // Above slot items and their count (z 150-200), below the item on the cursor (z 232).
     private static final float RENDER_TOGGLE_Z = 210.0F;
+    // Places with this name prefix form the side strips (style slot group "strips").
+    public static final String STRIP_PREFIX = "strip_";
 
     private enum Arrow { UP, DOWN, LEFT, RIGHT }
 
-    // The layout this screen (and its menu's slot positions) was built with.
-    private final GearscopeLayout layout = GearscopeLayout.current();
+    // The layout this screen and its menu's slot positions were built with (the menu is created first, by the super
+    // constructor, so this.menu is set here).
+    private final GearscopeLayout layout = this.menu.layout();
     // Tabs (Accessories groups) that have at least one slot without a fixed place, in display order.
     private final List<String> tabs = new ArrayList<>();
     private final Map<String, Integer> tabSlotCounts = new HashMap<>();
@@ -94,7 +97,8 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
         for (GearscopeMenu.AccessoryEntry entry : menu.accessoryEntries()) {
             AccessoryPlacement placement = entry.placement();
-            this.accessoryGroups.put(entry.slot().index, placement.isInTab() ? SlotGroup.TAB_SLOTS : SlotGroup.PLACES);
+            this.accessoryGroups.put(entry.slot().index, placement.isInTab() ? SlotGroup.TAB_SLOTS
+                    : placement.isPlaced() && placement.place().startsWith(STRIP_PREFIX) ? SlotGroup.STRIPS : SlotGroup.PLACES);
             if (!entry.meta().cosmetic() && placement.isInTab()) {
                 if (!this.tabSlotCounts.containsKey(placement.tab())) {
                     this.tabs.add(placement.tab());
@@ -130,6 +134,45 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         this.width = this.minecraft.getWindow().getGuiScaledWidth();
         this.height = this.minecraft.getWindow().getGuiScaledHeight();
         super.init();
+        // Back from the settings screen with another style: move the slots before the next frame is drawn.
+        if (this.isLayoutOutdated()) {
+            this.minecraft.tell(() -> {
+                if (this.minecraft.screen == this && this.isLayoutOutdated()) {
+                    this.rebuildWithCurrentLayout();
+                }
+            });
+        }
+    }
+
+    // --- Layout changes (style switched, layout.json reloaded) ---
+
+    /**
+     * Whether the style or layout.json changed since this screen was built. Not while resource packs are being loaded:
+     * the built-in original style stands in meanwhile, the real one follows when the reload is done.
+     */
+    private boolean isLayoutOutdated() {
+        return GearscopeStyles.isLoaded() && this.minecraft.getOverlay() == null && GearscopeLayout.current() != this.layout;
+    }
+
+    /**
+     * Moves the slots of the open menu to the current layout and shows a new screen for the same menu. Only the client
+     * is involved: no item moves, the server keeps the same menu (same container id), and the new screen replaces this
+     * one like the settings screen does, without closing the menu.
+     */
+    private void rebuildWithCurrentLayout() {
+        if (this.minecraft.player == null) {
+            return;
+        }
+        this.menu.applyLayout(GearscopeLayout.current());
+        GearscopeScreen next = new GearscopeScreen(this.menu, this.minecraft.player.getInventory(), this.title);
+        next.swallowReleaseAfterChild = this.swallowReleaseAfterChild;
+        next.closedByPlayer = false;
+        this.openingChildScreen = true;
+        try {
+            this.minecraft.setScreen(next);
+        } finally {
+            this.openingChildScreen = false;
+        }
     }
 
     /**
@@ -277,6 +320,11 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     protected void containerTick() {
+        // Style changed while Gearscope is open (style button, F3+T, an edited config file ...).
+        if (this.isLayoutOutdated()) {
+            this.rebuildWithCurrentLayout();
+            return;
+        }
         this.attributePanel.tick();
     }
 
@@ -305,16 +353,17 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
                 this.xMouse, this.yMouse, this.minecraft.player);
 
         // Frame under every visible slot (none for empty places), from the style's texture for the slot's group (none
-        // if the background draws that group); cosmetic slots always use the cosmetic texture.
+        // if the background draws that group), centered on the item area in the style's slot size; cosmetic slots use
+        // the cosmetic texture, or the 18x18 tray cell where their group is drawn by the background.
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        int frameSize = GearscopeStyle.SLOT_TEXTURE_SIZE;
         for (Slot slot : this.menu.slots) {
             if (slot.isActive()) {
-                ResourceLocation frame = slot instanceof ToggleableSlot toggleable && toggleable.gearscope$isCosmetic()
-                        ? style.slotCosmetic() : style.slotTexture(this.slotGroup(slot));
+                boolean cosmetic = slot instanceof ToggleableSlot toggleable && toggleable.gearscope$isCosmetic();
+                StyleDefinition.SlotFrame frame = style.slotFrame(this.slotGroup(slot), cosmetic);
                 if (frame != null) {
-                    guiGraphics.blit(frame, left + slot.x - 1, top + slot.y - 1, 0, 0, frameSize, frameSize, frameSize, frameSize);
+                    int size = frame.size();
+                    guiGraphics.blit(frame.texture(), left + slot.x - frame.offset(), top + slot.y - frame.offset(), 0, 0, size, size, size, size);
                 }
             }
         }

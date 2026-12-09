@@ -4,14 +4,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import net.minecraft.resources.ResourceLocation;
 
 /**
  * All positions of the Gearscope screen in GUI pixels, relative to its top-left corner. The client loads them
- * from assets/gearscope/gearscope/layout.json (resource packs can override it, see docs/layout.md); every
- * value missing there falls back to the built-in default below. The server only ever uses the defaults, slot
- * positions do not matter there.
+ * from assets/gearscope/gearscope/layout.json (resource packs can override it, see docs/layout.md) and the "layout"
+ * of the active style (docs/styles.md); every value missing there falls back to the built-in default below. The
+ * server only ever uses the defaults, slot positions do not matter there.
  */
 public final class GearscopeLayout {
     /** A named fixed position for an accessory slot (top-left of the 16x16 item area). */
@@ -164,15 +165,19 @@ public final class GearscopeLayout {
 
     public static final GearscopeLayout DEFAULT = new Builder().build();
 
-    private static volatile GearscopeLayout current = DEFAULT;
+    private static volatile Supplier<GearscopeLayout> source = () -> DEFAULT;
 
-    /** The active layout (the client's layout.json, otherwise the defaults). */
+    /**
+     * The active layout: on the client the defaults, then layout.json, then the "layout" of the active style; elsewhere
+     * the defaults.
+     */
     public static GearscopeLayout current() {
-        return current;
+        return source.get();
     }
 
-    public static void setCurrent(GearscopeLayout layout) {
-        current = layout;
+    /** Set by the client at startup; it has to answer quickly, it is asked many times per frame. */
+    public static void setSource(Supplier<GearscopeLayout> layoutSource) {
+        source = layoutSource;
     }
 
     public final int screenWidth;

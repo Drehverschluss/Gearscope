@@ -2,10 +2,24 @@
   "name": "gearscope.style.hudscope",
   "description": "gearscope.style.hudscope.desc",
   "order": 20,
-  "background": { "texture": "gearscope:textures/gui/styles/hudscope/background.png", "width": 1440, "height": 810, "filter": "linear" },
+  "background": {
+    "texture": "gearscope:textures/gui/styles/hudscope/background.png",
+    "width": 1440,
+    "height": 810,
+    "filter": "linear"
+  },
   "slot": "gearscope:textures/gui/styles/hudscope/slot.png",
   "slot_cosmetic": "gearscope:textures/gui/styles/hudscope/slot_cosmetic.png",
-  "slot_groups": { "inventory": "none", "crafting": "none" },
+  "slot_groups": {
+    "armor": "none",
+    "offhand": "none",
+    "strips": "none",
+    "tab_slots": "none",
+    "inventory": "none",
+    "hotbar": "none",
+    "crafting": "none",
+    "effects": "gearscope:textures/gui/styles/hudscope/slot_effects.png"
+  },
   "colors": {
     "tab_fill": "#F0221A20",
     "tab_border": "#846659",
@@ -22,5 +36,172 @@
     "mod_button_border": "#A87A61",
     "mod_button_hover_fill": "#2E2428",
     "mod_button_hover_border": "#E9C194"
+  },
+  "slot_size": 22,
+  "slot_cosmetic_tray": "gearscope:textures/gui/styles/hudscope/slot_cosmetic_tray.png",
+  "layout": {
+    "armor": {
+      "x": 23,
+      "y": [
+        26,
+        44,
+        62,
+        80
+      ]
+    },
+    "offhand": {
+      "x": 23,
+      "y": 98
+    },
+    "inventory": {
+      "x": 76,
+      "row_y": [
+        164,
+        182,
+        200
+      ]
+    },
+    "hotbar": {
+      "y": 223
+    },
+    "crafting": {
+      "x": [
+        244,
+        262
+      ],
+      "y": [
+        171,
+        189
+      ],
+      "result_x": 247,
+      "result_y": 217,
+      "arrow_y": 209
+    },
+    "places": {
+      "body_left_outer_top": [
+        80,
+        50
+      ],
+      "body_left_top": [
+        103,
+        50
+      ],
+      "body_right_top": [
+        183,
+        50
+      ],
+      "body_right_outer_top": [
+        206,
+        50
+      ],
+      "body_left_outer_mid": [
+        80,
+        73
+      ],
+      "body_left_mid": [
+        103,
+        73
+      ],
+      "body_right_mid": [
+        183,
+        73
+      ],
+      "body_right_outer_mid": [
+        206,
+        73
+      ],
+      "body_left_outer_waist": [
+        80,
+        96
+      ],
+      "body_left_waist": [
+        103,
+        96
+      ],
+      "body_right_waist": [
+        183,
+        96
+      ],
+      "body_right_outer_waist": [
+        206,
+        96
+      ],
+      "body_left_outer_low": [
+        80,
+        119
+      ],
+      "body_left_low": [
+        103,
+        119
+      ],
+      "body_right_low": [
+        183,
+        119
+      ],
+      "body_right_outer_low": [
+        206,
+        119
+      ],
+      "strip_left_6": [
+        23,
+        116
+      ],
+      "strip_right_1": [
+        260,
+        26
+      ],
+      "strip_right_2": [
+        260,
+        44
+      ],
+      "strip_right_3": [
+        260,
+        62
+      ],
+      "strip_right_4": [
+        260,
+        80
+      ],
+      "strip_right_5": [
+        260,
+        98
+      ],
+      "strip_right_6": [
+        260,
+        116
+      ]
+    },
+    "tabs": {
+      "x": 18,
+      "y": 176,
+      "visible": 4,
+      "scroll_up_y": 168
+    },
+    "tab_slots": {
+      "x": [
+        34,
+        52
+      ],
+      "y": 164,
+      "step": 18,
+      "page_prev_x": 33,
+      "page_next_x": 58
+    },
+    "cosmetic_button": {
+      "x": 58,
+      "y": 20
+    },
+    "recipe_button": {
+      "x": 268,
+      "y": 219
+    },
+    "mod_buttons": {
+      "x": 74,
+      "y": 20
+    },
+    "player": {
+      "center_x": 151,
+      "feet_y": 131
+    }
   }
 }

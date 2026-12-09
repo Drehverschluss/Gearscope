@@ -26,7 +26,7 @@ public final class GearscopeStyles {
     /** Used when no style file for the original style could be loaded. */
     private static final StyleDefinition BUILTIN_ORIGINAL = new StyleDefinition(ORIGINAL_ID,
             Component.translatable("gearscope.style.original"), Component.translatable("gearscope.style.original.desc"), 10,
-            null, true, ORIGINAL_SLOT, ORIGINAL_SLOT_COSMETIC, Map.of(), StyleColor.originals());
+            null, true, ORIGINAL_SLOT, ORIGINAL_SLOT_COSMETIC, Map.of(), StyleColor.originals(), StyleDefinition.CELL_SIZE, null, null);
     private static final Comparator<StyleDefinition> ORDER = Comparator.comparingInt(StyleDefinition::order)
             .thenComparing(style -> style.name().getString())
             .thenComparing(style -> style.id().toString());
@@ -84,6 +84,11 @@ public final class GearscopeStyles {
             cachedStyle = style;
         }
         return style;
+    }
+
+    /** False while the resource packs are being (re)loaded; the built-in original style is shown meanwhile. */
+    public static boolean isLoaded() {
+        return loaded;
     }
 
     public static int color(StyleColor color) {

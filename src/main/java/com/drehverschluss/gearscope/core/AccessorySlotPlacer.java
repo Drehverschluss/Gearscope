@@ -10,7 +10,7 @@ import java.util.List;
  */
 @FunctionalInterface
 public interface AccessorySlotPlacer {
-    AccessorySlotPlacer NONE = specs -> {
+    AccessorySlotPlacer NONE = (specs, layout) -> {
         int total = 0;
         for (AccessorySlotSpec spec : specs) {
             total += spec.size();
@@ -19,7 +19,8 @@ public interface AccessorySlotPlacer {
     };
 
     /**
+     * @param layout the layout whose places and tab slots are used
      * @return one placement per slot index of every spec, in spec order (spec 0 index 0, spec 0 index 1, ...).
      */
-    List<AccessoryPlacement> place(List<AccessorySlotSpec> specs);
+    List<AccessoryPlacement> place(List<AccessorySlotSpec> specs, GearscopeLayout layout);
 }

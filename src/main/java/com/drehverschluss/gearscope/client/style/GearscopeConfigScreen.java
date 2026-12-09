@@ -2,7 +2,8 @@ package com.drehverschluss.gearscope.client.style;
 
 import com.drehverschluss.gearscope.Gearscope;
 import com.drehverschluss.gearscope.client.GearscopeClientConfig;
-import com.drehverschluss.gearscope.client.GearscopeStyle;
+import com.drehverschluss.gearscope.client.ActiveLayout;
+import com.drehverschluss.gearscope.client.GearscopeScreen;
 import com.drehverschluss.gearscope.core.GearscopeLayout;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.List;
@@ -110,7 +111,7 @@ public final class GearscopeConfigScreen extends Screen {
 
     /**
      * Draws a style's preview at {@code x, y}, {@code width} wide: its background scaled down, with the slot textures
-     * at the places of layout.json (one cosmetic place, like the screen in cosmetic mode would show it).
+     * at the places of its layout (one cosmetic place, like the screen in cosmetic mode would show it).
      */
     static void renderPreview(GuiGraphics guiGraphics, StyleDefinition style, GearscopeLayout layout, int x, int y, int width) {
         float scale = width / (float) layout.screenWidth;
@@ -125,47 +126,48 @@ public final class GearscopeConfigScreen extends Screen {
                 background.width(), background.height(), background.width(), background.height());
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        int size = GearscopeStyle.SLOT_TEXTURE_SIZE;
         boolean cosmeticShown = false;
         for (GearscopeLayout.Place place : layout.places) {
-            ResourceLocation texture = cosmeticShown ? style.slotTexture(SlotGroup.PLACES) : style.slotCosmetic();
+            SlotGroup group = place.name().startsWith(GearscopeScreen.STRIP_PREFIX) ? SlotGroup.STRIPS : SlotGroup.PLACES;
+            drawPreviewSlot(guiGraphics, textures, style.slotFrame(group, !cosmeticShown), place.x(), place.y());
             cosmeticShown = true;
-            drawPreviewSlot(guiGraphics, textures, texture, place.x(), place.y(), size);
         }
         for (int i = 0; i < layout.armorY.length; i++) {
-            drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.ARMOR), layout.armorX, layout.armorY[i], size);
+            drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.ARMOR, false), layout.armorX, layout.armorY[i]);
         }
-        drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.OFFHAND), layout.offhandX, layout.offhandY, size);
+        drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.OFFHAND, false), layout.offhandX, layout.offhandY);
         for (int row = 0; row < layout.tabSlotRows; row++) {
             for (int tabX : layout.tabSlotX) {
-                drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.TAB_SLOTS), tabX, layout.tabSlotY + row * layout.tabSlotStep, size);
+                drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.TAB_SLOTS, false), tabX, layout.tabSlotY + row * layout.tabSlotStep);
             }
         }
         for (int column = 0; column < 9; column++) {
             int slotX = layout.inventoryX + column * layout.slotStep;
             for (int rowY : layout.inventoryRowY) {
-                drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.INVENTORY), slotX, rowY, size);
+                drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.INVENTORY, false), slotX, rowY);
             }
-            drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.HOTBAR), slotX, layout.hotbarY, size);
+            drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.HOTBAR, false), slotX, layout.hotbarY);
         }
         for (int craftX : layout.craftX) {
             for (int craftY : layout.craftY) {
-                drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.CRAFTING), craftX, craftY, size);
+                drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.CRAFTING, false), craftX, craftY);
             }
         }
-        drawPreviewSlot(guiGraphics, textures, style.slotTexture(SlotGroup.RESULT), layout.resultX, layout.resultY, size);
+        drawPreviewSlot(guiGraphics, textures, style.slotFrame(SlotGroup.RESULT, false), layout.resultX, layout.resultY);
         RenderSystem.disableBlend();
         guiGraphics.pose().popPose();
     }
 
-    private static void drawPreviewSlot(GuiGraphics guiGraphics, TextureManager textures, @Nullable ResourceLocation texture,
-                                        int itemX, int itemY, int size) {
-        if (texture == null) {
+    private static void drawPreviewSlot(GuiGraphics guiGraphics, TextureManager textures, @Nullable StyleDefinition.SlotFrame frame,
+                                        int itemX, int itemY) {
+        if (frame == null) {
             return;
         }
         // Pixel art is drawn unfiltered everywhere else; only the downscaled preview filters it.
+        ResourceLocation texture = frame.texture();
+        int size = frame.size();
         textures.getTexture(texture).setFilter(true, false);
-        guiGraphics.blit(texture, itemX - 1, itemY - 1, 0, 0, size, size, size, size);
+        guiGraphics.blit(texture, itemX - frame.offset(), itemY - frame.offset(), 0, 0, size, size, size, size);
         textures.getTexture(texture).setFilter(false, false);
     }
 
@@ -207,7 +209,7 @@ public final class GearscopeConfigScreen extends Screen {
             @Override
             public void render(GuiGraphics guiGraphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
                                boolean hovering, float partialTick) {
-                GearscopeLayout layout = GearscopeLayout.current();
+                GearscopeLayout layout = ActiveLayout.forStyle(this.style);
                 int previewHeight = Math.round(PREVIEW_WIDTH * layout.screenHeight / (float) layout.screenWidth);
                 int previewY = top + (height - previewHeight) / 2;
                 renderPreview(guiGraphics, this.style, layout, left + 1, previewY, PREVIEW_WIDTH);

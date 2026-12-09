@@ -1,15 +1,15 @@
 # Gearscope styles (`gearscope/styles/*.json`)
 
 A style is a look of the Gearscope screen: the background, the slot textures and the colors of everything Gearscope draws
-itself (tabs, arrows, buttons, the attribute list). The layout stays the same in every style: all positions come from
-`layout.json` (see [layout.md](layout.md)), a style only changes how things look.
+itself (tabs, arrows, buttons, the attribute list). Positions come from `layout.json` (see [layout.md](layout.md)); a style
+can move them for itself with its own `layout` section (see [Own positions](#own-positions-layout)).
 
 Gearscope ships four styles:
 
 | Id | Name | Look |
 |---|---|---|
 | `gearscope:original` | Original | Wood, leather and parchment (default) |
-| `gearscope:hudscope` | Hudscope | Dark stone and copper; inventory and crafting grid as one recessed field |
+| `gearscope:hudscope` | Hudscope | Dark stone and copper; everything in rows (inventory, hotbar, crafting grid, side strips, tab slots) in recessed fields, frames outside the slots, own positions |
 | `gearscope:vanilla` | Vanilla | Grey like the vanilla containers |
 | `gearscope:ashen` | Ashen | Ashen grey with grids, scroll on the right |
 
@@ -51,6 +51,12 @@ writes one warning to the log. The config value is kept, so the style comes back
   "colors": {
     "tab_fill": "#F0221A20",
     "arrow": "#C99B78"
+  },
+  "slot_size": 22,
+  "slot_cosmetic_tray": "mypack:textures/gui/gearscope/dark_slot_cosmetic_tray.png",
+  "layout": {
+    "inventory": { "x": 78 },
+    "places": { "body_left_top": [102, 50] }
   }
 }
 ```
@@ -63,10 +69,13 @@ writes one warning to the log. The config value is kept, so the style comes back
 | `background.texture` | texture location | `background` of `layout.json` | The background image. Without it the style uses the background from `layout.json` (that is what the original style does). |
 | `background.width`, `background.height` | int | 1440, 810 | Real size of the texture in pixels. It is always drawn scaled to the screen size of `layout.json` (480 × 270). |
 | `background.filter` | `linear` or `nearest` | `linear` | `linear` for painted images, `nearest` for pixel art (see below). |
-| `slot` | texture location | `gearscope:textures/gui/slot.png` | 18 × 18 texture drawn under every visible slot. |
-| `slot_cosmetic` | texture location | `gearscope:textures/gui/slot_cosmetic.png` | 18 × 18 texture of cosmetic slots (always used for them, whatever the group). |
+| `slot` | texture location | `gearscope:textures/gui/slot.png` | Texture drawn under every visible slot (`slot_size` × `slot_size`). |
+| `slot_cosmetic` | texture location | `gearscope:textures/gui/slot_cosmetic.png` | Texture of cosmetic slots (`slot_size` × `slot_size`); for groups that are `"none"` see `slot_cosmetic_tray`. |
+| `slot_size` | even int, 18 to 32 | 18 | Edge length of `slot`, `slot_cosmetic` and the `slot_groups` textures (except `effects`), see [Slot size](#slot-size). |
+| `slot_cosmetic_tray` | texture location | none | 18 × 18 texture of cosmetic slots whose group is `"none"` (a cell in a recessed field), see [Slot groups](#slot-groups). Without it those slots get `slot_cosmetic`. |
 | `slot_groups` | object | none | A texture per group of places, or `"none"`, see below. |
 | `colors` | object | original colors | Colors of the parts Gearscope draws itself, see below. |
+| `layout` | object | none | Own positions for this style, same format as `layout.json`, see [Own positions](#own-positions-layout). |
 
 A value that is missing, invalid or points to a texture that does not exist is reported in the log with the file name,
 and the value of the original style is used instead. A file that is no valid JSON is reported and left out of the
@@ -76,10 +85,19 @@ selection.
 
 - **Background:** the screen is 480 × 270 GUI pixels. The built-in backgrounds are three times that size (1440 × 810), so
   they stay sharp at GUI scale 3. Any size works; it is scaled to the screen.
-- **Slots:** 18 × 18 pixels, drawn 1:1. The positions in `layout.json` are **item positions** (the 16 × 16 item); a slot
-  texture is drawn 1 px left of and above that, so it has a 1 px border around the item. In a 1440 × 810 background, the
-  slot at item position (x, y) covers the pixels (3x − 3, 3y − 3) to (3x + 50, 3y + 50).
+- **Slots:** `slot_size` × `slot_size` pixels (18 by default), drawn 1:1. The positions in `layout.json` are **item
+  positions** (the 16 × 16 item); a slot texture is drawn centered on that, `(slot_size − 16) / 2` px left of and above it.
+  At 18 that is 1 px, so the texture has a 1 px border around the item. In a 1440 × 810 background, an 18 px slot at item
+  position (x, y) covers the pixels (3x − 3, 3y − 3) to (3x + 50, 3y + 50).
 - Slot textures may be partly transparent; the background shows through.
+
+### Slot size
+
+The 18 × 18 cell of a slot is the area that is highlighted when the mouse is over it, and items fill 16 × 16 of it. A
+frame drawn inside that cell lies under the hover highlight and right next to the item. With `slot_size` (an even number
+from 18 to 32) the textures get bigger and reach outside the cell: at 22 a texture is drawn 3 px left of and above the item
+position, so a 2 px frame sits just outside the 18 × 18 cell. Bigger slots need more room between places; move them with
+`layout`. The effect tile frame (`effects`) and `slot_cosmetic_tray` always stay 18 × 18.
 
 ### Filter
 
@@ -98,7 +116,8 @@ Hudscope style):
 |---|---|
 | `armor` | The four armor slots (and the cosmetic armor slots in their places) |
 | `offhand` | The offhand slot |
-| `places` | Accessory slots with a fixed place: around the figure and in the side strips |
+| `places` | Accessory slots with a fixed place around the figure (and in the side strips, unless `strips` is set) |
+| `strips` | Accessory slots in the side strips (places whose name starts with `strip_`); falls back to `places` when not set |
 | `tab_slots` | Accessory slots in the group tabs below the figure |
 | `inventory` | The 9 × 3 inventory |
 | `hotbar` | The hotbar |
@@ -106,7 +125,41 @@ Hudscope style):
 | `result` | The crafting result |
 | `effects` | Frame of the effect tiles above the screen (effect display `TOP`); stretched to the tile size, 2 px edges |
 
-Cosmetic slots always use `slot_cosmetic`.
+Cosmetic slots use `slot_cosmetic` in the `slot_size`, whatever the texture of their group. In a group that is `"none"`
+they use `slot_cosmetic_tray` if the style has one: an 18 × 18 cell drawn 1 px left of and above the item position, like a
+tinted cell of the recessed field. Without it they get `slot_cosmetic` there too. (A frame of 22 px around every cell of
+a recessed field would overlap the neighbours.)
+
+Armor and offhand are their own groups (`armor`, `offhand`); the cosmetic armor slots belong to `armor`.
+
+**Tip:** a frame looks best when it lies outside the 18 × 18 cell; otherwise the item and the hover highlight cover it.
+Either make the slots bigger (`slot_size`, e.g. 22) and give them more room with `layout`, or draw the slots that stand in
+rows as one recessed field in the background (group `"none"`) and use `slot_cosmetic_tray` for the cosmetic slots in it.
+The Hudscope style does both: recessed fields for everything in rows, 22 px frames for the single places around the figure
+and the crafting result.
+
+## Own positions (`layout`)
+
+A style can bring its own positions in a `layout` section. It has the same format as `layout.json`
+([layout.md](layout.md)), and every section and key is optional. The positions of the Gearscope screen are put together
+in this order:
+
+1. the built-in defaults,
+2. `layout.json` (the topmost resource pack wins, as before),
+3. the `layout` of the active style.
+
+So a style only lists what it moves; everything else keeps the value from `layout.json`, and a pack that changes
+`layout.json` still changes every style that does not set those values itself. `places` works like in `layout.json`:
+known places move (their order, which is the shift-click order, stays), new names are added and can be used in
+`slot_places.json`.
+
+Not taken from a style's `layout` (with a warning in the log): `screen` (the screen size is the same for all styles) and
+`background` (a style has its own `background`). Invalid entries are reported with the file name of the style, and the
+value from `layout.json` is kept.
+
+The positions follow the style right away: switching the style while the Gearscope screen is open (settings screen,
+style button, F3+T) moves every slot to its new place; items on the cursor, in the crafting grid and in the slots stay
+where they are. The settings screen previews every style with its own positions.
 
 ## Colors
 
@@ -162,8 +215,9 @@ mypack/
   pack.mcmeta
   assets/mypack/gearscope/styles/dark.json
   assets/mypack/textures/gui/gearscope/dark_background.png      (1440 × 810)
-  assets/mypack/textures/gui/gearscope/dark_slot.png            (18 × 18)
-  assets/mypack/textures/gui/gearscope/dark_slot_cosmetic.png   (18 × 18)
+  assets/mypack/textures/gui/gearscope/dark_slot.png                 (22 × 22, slot_size 22)
+  assets/mypack/textures/gui/gearscope/dark_slot_cosmetic.png        (22 × 22)
+  assets/mypack/textures/gui/gearscope/dark_slot_cosmetic_tray.png   (18 × 18)
   assets/mypack/lang/en_us.json   { "mypack.style.dark": "Dark", "mypack.style.dark.desc": "Black stone and gold" }
 ```
 
@@ -174,4 +228,5 @@ mypack/
 ```
 
 Tip: start from a screenshot of the original style at GUI scale 3 (480 × 270 GUI pixels = 1440 × 810 screen pixels in a
-1440 × 810 area) and paint over it; then every place is where `layout.json` expects it.
+1440 × 810 area) and paint over it; then every place is where `layout.json` expects it. If your background needs other
+positions, put them into the style's `layout` instead of changing `layout.json`, so the other styles stay as they are.
