@@ -1,0 +1,26 @@
+{
+  "name": "gearscope.style.hudscope",
+  "description": "gearscope.style.hudscope.desc",
+  "order": 20,
+  "background": { "texture": "gearscope:textures/gui/styles/hudscope/background.png", "width": 1440, "height": 810, "filter": "linear" },
+  "slot": "gearscope:textures/gui/styles/hudscope/slot.png",
+  "slot_cosmetic": "gearscope:textures/gui/styles/hudscope/slot_cosmetic.png",
+  "slot_groups": { "inventory": "none", "crafting": "none" },
+  "colors": {
+    "tab_fill": "#F0221A20",
+    "tab_border": "#846659",
+    "tab_selected_fill": "#3A2A26",
+    "tab_selected_border": "#E9C194",
+    "tab_hover_fill": "#F02E2428",
+    "arrow": "#C99B78",
+    "arrow_hover": "#E9C194",
+    "arrow_disabled": "#4A3C38",
+    "cosmetic_fill": "#1A1418",
+    "cosmetic_border": "#A87A61",
+    "cosmetic_active_fill": "#2E2230",
+    "mod_button_fill": "#1A1418",
+    "mod_button_border": "#A87A61",
+    "mod_button_hover_fill": "#2E2428",
+    "mod_button_hover_border": "#E9C194"
+  }
+}

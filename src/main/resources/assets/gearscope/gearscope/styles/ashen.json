@@ -1,0 +1,25 @@
+{
+  "name": "gearscope.style.ashen",
+  "description": "gearscope.style.ashen.desc",
+  "order": 40,
+  "background": { "texture": "gearscope:textures/gui/styles/ashen/background.png", "width": 1440, "height": 810, "filter": "nearest" },
+  "slot": "gearscope:textures/gui/styles/ashen/slot.png",
+  "slot_cosmetic": "gearscope:textures/gui/styles/ashen/slot_cosmetic.png",
+  "colors": {
+    "tab_fill": "#4F544C",
+    "tab_border": "#878683",
+    "tab_selected_fill": "#7A7A74",
+    "tab_selected_border": "#C8C6C0",
+    "tab_hover_fill": "#5D6159",
+    "arrow": "#D6D4CE",
+    "arrow_hover": "#FFFFFF",
+    "arrow_disabled": "#5D6159",
+    "cosmetic_fill": "#4F544C",
+    "cosmetic_border": "#949291",
+    "cosmetic_active_fill": "#61586C",
+    "mod_button_fill": "#4F544C",
+    "mod_button_border": "#949291",
+    "mod_button_hover_fill": "#5D6159",
+    "mod_button_hover_border": "#D6D4CE"
+  }
+}

@@ -3,8 +3,8 @@ package com.drehverschluss.gearscope.client.attributes;
 import com.drehverschluss.gearscope.client.ActiveEffects;
 import com.drehverschluss.gearscope.client.EffectDisplayMode;
 import com.drehverschluss.gearscope.client.GearscopeClientConfig;
-import com.drehverschluss.gearscope.client.GearscopeStyle;
 import com.drehverschluss.gearscope.client.TabStyle;
+import com.drehverschluss.gearscope.client.style.StyleColor;
 import com.drehverschluss.gearscope.client.resistances.AttributesInResists;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDefinitions;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDisplayMode;
@@ -52,20 +52,13 @@ import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.core.component.DataComponents;
 import net.neoforged.neoforge.common.BooleanAttribute;
 
+import static com.drehverschluss.gearscope.client.GearscopeStyle.color;
+
 /**
  * The grouped attribute list on the scroll. Which attributes are shown (and in which group) is rebuilt
  * every few ticks; values are read from the attribute instances every frame.
  */
 public final class AttributeListPanel {
-    // Colors live in GearscopeStyle; aliases keep the drawing code short.
-    public static final int COLOR_TEXT = GearscopeStyle.ATTR_TEXT;
-    public static final int COLOR_HEADER = GearscopeStyle.ATTR_HEADER;
-    public static final int COLOR_BETTER = GearscopeStyle.ATTR_BETTER;
-    public static final int COLOR_WORSE = GearscopeStyle.ATTR_WORSE;
-    private static final int COLOR_ROW_HOVER = GearscopeStyle.ATTR_ROW_HOVER;
-    private static final int COLOR_SCROLLBAR_TRACK = GearscopeStyle.ATTR_SCROLLBAR_TRACK;
-    private static final int COLOR_SCROLLBAR_THUMB = GearscopeStyle.ATTR_SCROLLBAR_THUMB;
-    private static final int COLOR_CHECKBOX = GearscopeStyle.ATTR_CHECKBOX;
 
     private static final int REBUILD_INTERVAL_TICKS = 10;
     private static final int TOOLTIP_MAX_WIDTH = 220;
@@ -535,7 +528,7 @@ public final class AttributeListPanel {
         if (this.hasTabs()) {
             this.renderTabs(guiGraphics, x1, titleY, mouseX, mouseY);
         } else {
-            guiGraphics.drawString(this.font, Component.translatable("gearscope.attributes.title"), x1, titleY + this.titleOffset(), COLOR_HEADER, false);
+            guiGraphics.drawString(this.font, Component.translatable("gearscope.attributes.title"), x1, titleY + this.titleOffset(), color(StyleColor.ATTR_HEADER), false);
         }
         if (this.view() == VIEW_ATTRIBUTES) {
             this.renderCheckbox(guiGraphics, x2 - this.layout.attrCheckboxSize, titleY + this.checkboxOffset(), GearscopeClientConfig.HIDE_UNCHANGED.get());
@@ -545,9 +538,9 @@ public final class AttributeListPanel {
         Row hovered = this.rowAt(left, top, mouseX, mouseY);
         guiGraphics.enableScissor(x1, listTop, x2, listBottom);
         if (this.view() == VIEW_EFFECTS && this.rows.isEmpty()) {
-            guiGraphics.drawString(this.font, Component.translatable("gearscope.effects.none"), x1 + 2, listTop + 2, GearscopeStyle.TAB_INACTIVE_TEXT, false);
+            guiGraphics.drawString(this.font, Component.translatable("gearscope.effects.none"), x1 + 2, listTop + 2, color(StyleColor.TAB_INACTIVE_TEXT), false);
         } else if (this.view() == VIEW_RESISTS && this.rows.isEmpty()) {
-            guiGraphics.drawString(this.font, Component.translatable("gearscope.resist.none"), x1 + 2, listTop + 2, GearscopeStyle.TAB_INACTIVE_TEXT, false);
+            guiGraphics.drawString(this.font, Component.translatable("gearscope.resist.none"), x1 + 2, listTop + 2, color(StyleColor.TAB_INACTIVE_TEXT), false);
         }
         int y = listTop - this.scrollPixels();
         boolean first = true;
@@ -562,7 +555,7 @@ public final class AttributeListPanel {
                     this.renderHeader(guiGraphics, header, x1, contentRight, y);
                 } else {
                     if (row == hovered) {
-                        guiGraphics.fill(x1, y, contentRight, y + height, COLOR_ROW_HOVER);
+                        guiGraphics.fill(x1, y, contentRight, y + height, color(StyleColor.ATTR_ROW_HOVER));
                     }
                     if (row instanceof AttributeRow attribute) {
                         this.renderAttribute(guiGraphics, attribute, x1, contentRight, y);
@@ -579,22 +572,33 @@ public final class AttributeListPanel {
 
         if (this.isScrollbarVisible()) {
             int trackX = x2 - this.layout.attrScrollbarWidth;
-            guiGraphics.fill(trackX, listTop, x2, listBottom, COLOR_SCROLLBAR_TRACK);
+            guiGraphics.fill(trackX, listTop, x2, listBottom, color(StyleColor.ATTR_SCROLLBAR_TRACK));
             int thumbHeight = this.thumbHeight();
             int thumbY = listTop + (int) ((long) (this.listHeight() - thumbHeight) * this.scrollRow() / Math.max(1, this.maxScrollRow));
-            guiGraphics.fill(trackX, thumbY, x2, thumbY + thumbHeight, COLOR_SCROLLBAR_THUMB);
+            guiGraphics.fill(trackX, thumbY, x2, thumbY + thumbHeight, color(StyleColor.ATTR_SCROLLBAR_THUMB));
+            // Optional bevel like the vanilla scroller: light top/left edge, dark bottom/right edge.
+            int light = color(StyleColor.ATTR_SCROLLBAR_THUMB_LIGHT);
+            int dark = color(StyleColor.ATTR_SCROLLBAR_THUMB_DARK);
+            if ((dark >>> 24) != 0) {
+                guiGraphics.fill(x2 - 1, thumbY, x2, thumbY + thumbHeight, dark);
+                guiGraphics.fill(trackX, thumbY + thumbHeight - 1, x2, thumbY + thumbHeight, dark);
+            }
+            if ((light >>> 24) != 0) {
+                guiGraphics.fill(trackX, thumbY, trackX + 1, thumbY + thumbHeight - 1, light);
+                guiGraphics.fill(trackX, thumbY, x2 - 1, thumbY + 1, light);
+            }
         }
     }
 
     private void renderCheckbox(GuiGraphics guiGraphics, int x, int y, boolean checked) {
         int size = this.layout.attrCheckboxSize;
-        guiGraphics.renderOutline(x, y, size, size, COLOR_CHECKBOX);
+        guiGraphics.renderOutline(x, y, size, size, color(StyleColor.ATTR_CHECKBOX));
         if (checked) {
             // Small check mark.
-            guiGraphics.fill(x + 2, y + 4, x + 3, y + 6, COLOR_CHECKBOX);
-            guiGraphics.fill(x + 3, y + 5, x + 4, y + 7, COLOR_CHECKBOX);
-            guiGraphics.fill(x + 4, y + 4, x + 5, y + 6, COLOR_CHECKBOX);
-            guiGraphics.fill(x + 5, y + 2, x + 6, y + 5, COLOR_CHECKBOX);
+            guiGraphics.fill(x + 2, y + 4, x + 3, y + 6, color(StyleColor.ATTR_CHECKBOX));
+            guiGraphics.fill(x + 3, y + 5, x + 4, y + 7, color(StyleColor.ATTR_CHECKBOX));
+            guiGraphics.fill(x + 4, y + 4, x + 5, y + 6, color(StyleColor.ATTR_CHECKBOX));
+            guiGraphics.fill(x + 5, y + 2, x + 6, y + 5, color(StyleColor.ATTR_CHECKBOX));
         }
     }
 
@@ -604,16 +608,16 @@ public final class AttributeListPanel {
         int ty = y + 3;
         for (int i = 0; i < 3; i++) {
             if (header.collapsed()) {
-                guiGraphics.fill(tx + i, ty + i, tx + i + 1, ty + 5 - i, COLOR_HEADER);
+                guiGraphics.fill(tx + i, ty + i, tx + i + 1, ty + 5 - i, color(StyleColor.ATTR_HEADER));
             } else {
-                guiGraphics.fill(tx + i, ty + 1 + i, tx + 5 - i, ty + 2 + i, COLOR_HEADER);
+                guiGraphics.fill(tx + i, ty + 1 + i, tx + 5 - i, ty + 2 + i, color(StyleColor.ATTR_HEADER));
             }
         }
         int textX = x1 + 8;
-        guiGraphics.drawString(this.font, header.name(), textX, y + 2, COLOR_HEADER, false);
+        guiGraphics.drawString(this.font, header.name(), textX, y + 2, color(StyleColor.ATTR_HEADER), false);
         int lineX = textX + this.font.width(header.name()) + 3;
         if (lineX < contentRight) {
-            guiGraphics.fill(lineX, y + 6, contentRight, y + 7, COLOR_HEADER);
+            guiGraphics.fill(lineX, y + 6, contentRight, y + 7, color(StyleColor.ATTR_HEADER));
         }
     }
 
@@ -625,7 +629,7 @@ public final class AttributeListPanel {
             int size = this.layout.attrIconSize;
             guiGraphics.blit(row.icon(), x1, y, size, size, 0, 0, 1, 1, 1, 1);
         } else if (row.nameIcon() != null) {
-            guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(row.nameIcon()), x1, y + 1, COLOR_TEXT, false);
+            guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(row.nameIcon()), x1, y + 1, color(StyleColor.ATTR_TEXT), false);
         }
 
         Component value = AttributeSupports.get().isDynamic(instance)
@@ -643,7 +647,7 @@ public final class AttributeListPanel {
             FormattedText cut = this.font.substrByWidth(name, Math.max(0, maxNameWidth - this.font.width(ELLIPSIS)));
             name = FormattedText.composite(cut, FormattedText.of(ELLIPSIS));
         }
-        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, y + 1, COLOR_TEXT, false);
+        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, y + 1, color(StyleColor.ATTR_TEXT), false);
     }
 
     /** Icon, name with level on the left, remaining time on the right (green/red by effect category). */
@@ -654,14 +658,14 @@ public final class AttributeListPanel {
         int iconY = y + (row.height() - iconSize) / 2;
         if (effect.isAmbient()) {
             // Beacon effects: light blue behind the icon, like the vanilla HUD's ambient background.
-            guiGraphics.fill(x1, iconY, x1 + iconSize, iconY + iconSize, GearscopeStyle.EFFECT_AMBIENT_BACKGROUND);
+            guiGraphics.fill(x1, iconY, x1 + iconSize, iconY + iconSize, color(StyleColor.EFFECT_AMBIENT_BACKGROUND));
         }
         ActiveEffects.drawIcon(guiGraphics, effect, x1, iconY, iconSize);
 
         Component duration = ActiveEffects.duration(effect);
         int durationWidth = this.font.width(duration);
         guiGraphics.drawString(this.font, duration, contentRight - durationWidth, textY,
-                ActiveEffects.categoryColor(effect, COLOR_BETTER, COLOR_WORSE, COLOR_TEXT), false);
+                ActiveEffects.categoryColor(effect, color(StyleColor.ATTR_BETTER), color(StyleColor.ATTR_WORSE), color(StyleColor.ATTR_TEXT)), false);
 
         int nameX = x1 + iconSize + 2;
         int maxNameWidth = contentRight - durationWidth - 4 - nameX;
@@ -671,7 +675,7 @@ public final class AttributeListPanel {
             FormattedText cut = this.font.substrByWidth(name, Math.max(0, maxNameWidth - this.font.width(ELLIPSIS)));
             name = FormattedText.composite(cut, FormattedText.of(ELLIPSIS));
         }
-        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, textY, COLOR_TEXT, false);
+        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, textY, color(StyleColor.ATTR_TEXT), false);
     }
 
     /**
@@ -686,7 +690,7 @@ public final class AttributeListPanel {
             String value = resist.valueText();
             valueWidth = this.font.width(value);
             long displayed = resist.pending() ? 0 : resist.displayed();
-            int color = displayed > 0 ? COLOR_BETTER : displayed < 0 ? COLOR_WORSE : COLOR_TEXT;
+            int color = displayed > 0 ? color(StyleColor.ATTR_BETTER) : displayed < 0 ? color(StyleColor.ATTR_WORSE) : color(StyleColor.ATTR_TEXT);
             guiGraphics.drawString(this.font, value, contentRight - valueWidth, y + 1, color, false);
         }
 
@@ -694,7 +698,7 @@ public final class AttributeListPanel {
         // Icon column like the attribute rows (indented with the name for sub rows).
         RowIcon icon = row.icon();
         if (icon != null) {
-            icon.draw(guiGraphics, this.font, x1 + indent, y, this.layout.attrIconSize, y + 1, COLOR_TEXT);
+            icon.draw(guiGraphics, this.font, x1 + indent, y, this.layout.attrIconSize, y + 1, color(StyleColor.ATTR_TEXT));
         }
 
         int nameX = x1 + this.layout.attrIconSize + 2 + indent;
@@ -704,7 +708,7 @@ public final class AttributeListPanel {
             FormattedText cut = this.font.substrByWidth(name, Math.max(0, maxNameWidth - this.font.width(ELLIPSIS)));
             name = FormattedText.composite(cut, FormattedText.of(ELLIPSIS));
         }
-        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, y + 1, COLOR_TEXT, false);
+        guiGraphics.drawString(this.font, Language.getInstance().getVisualOrder(name), nameX, y + 1, color(StyleColor.ATTR_TEXT), false);
     }
 
     /**
@@ -723,12 +727,12 @@ public final class AttributeListPanel {
             int width = tab.width();
             boolean active = this.view() == tab.view();
             boolean hovered = mouseX >= x && mouseX < x + width && mouseY >= titleY && mouseY < titleY + height;
-            guiGraphics.fill(x, titleY, x + width, titleY + height, active ? GearscopeStyle.TAB_ACTIVE_FILL : GearscopeStyle.TAB_INACTIVE_FILL);
+            guiGraphics.fill(x, titleY, x + width, titleY + height, active ? color(StyleColor.TAB_ACTIVE_FILL) : color(StyleColor.TAB_INACTIVE_FILL));
             if (hovered && !active) {
-                guiGraphics.fill(x, titleY, x + width, titleY + height, COLOR_ROW_HOVER);
+                guiGraphics.fill(x, titleY, x + width, titleY + height, color(StyleColor.ATTR_ROW_HOVER));
             }
-            guiGraphics.renderOutline(x, titleY, width, height, active ? COLOR_HEADER : GearscopeStyle.TAB_INACTIVE_BORDER);
-            int color = active ? GearscopeStyle.TAB_ACTIVE_TEXT : GearscopeStyle.TAB_INACTIVE_TEXT;
+            guiGraphics.renderOutline(x, titleY, width, height, active ? color(StyleColor.TAB_ACTIVE_BORDER) : color(StyleColor.TAB_INACTIVE_BORDER));
+            int color = active ? color(StyleColor.TAB_ACTIVE_TEXT) : color(StyleColor.TAB_INACTIVE_TEXT);
             String badge = this.badgeText(tab.view());
             FormattedText label = tab.text() ? this.tabText(tab) : null;
             if (tab.icon()) {
@@ -814,9 +818,9 @@ public final class AttributeListPanel {
         guiGraphics.pose().pushPose();
         // Above item icons.
         guiGraphics.pose().translate(0.0F, 0.0F, 300.0F);
-        guiGraphics.fill(x + 1, y, x + badgeWidth - 1, y + 9, GearscopeStyle.BADGE_FILL);
-        guiGraphics.fill(x, y + 1, x + badgeWidth, y + 8, GearscopeStyle.BADGE_FILL);
-        guiGraphics.drawString(this.font, text, x + (badgeWidth - this.font.width(text) + 1) / 2, y + 1, GearscopeStyle.BADGE_TEXT, false);
+        guiGraphics.fill(x + 1, y, x + badgeWidth - 1, y + 9, color(StyleColor.BADGE_FILL));
+        guiGraphics.fill(x, y + 1, x + badgeWidth, y + 8, color(StyleColor.BADGE_FILL));
+        guiGraphics.drawString(this.font, text, x + (badgeWidth - this.font.width(text) + 1) / 2, y + 1, color(StyleColor.BADGE_TEXT), false);
         guiGraphics.pose().popPose();
     }
 
@@ -917,7 +921,7 @@ public final class AttributeListPanel {
      */
     public static int valueColor(Attribute attribute, double value, double base) {
         if (value == base) {
-            return COLOR_TEXT;
+            return color(StyleColor.ATTR_TEXT);
         }
         ChatFormatting style;
         if (attribute instanceof RangedAttribute) {
@@ -925,12 +929,12 @@ public final class AttributeListPanel {
         } else if (attribute instanceof BooleanAttribute) {
             style = attribute.getStyle(value > 0);
         } else {
-            return COLOR_TEXT;
+            return color(StyleColor.ATTR_TEXT);
         }
         return switch (style) {
-            case BLUE -> COLOR_BETTER;
-            case RED -> COLOR_WORSE;
-            default -> COLOR_TEXT;
+            case BLUE -> color(StyleColor.ATTR_BETTER);
+            case RED -> color(StyleColor.ATTR_WORSE);
+            default -> color(StyleColor.ATTR_TEXT);
         };
     }
 

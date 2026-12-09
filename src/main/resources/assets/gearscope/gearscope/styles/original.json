@@ -1,0 +1,8 @@
+{
+  "name": "gearscope.style.original",
+  "description": "gearscope.style.original.desc",
+  "order": 10,
+  "background": { "filter": "linear" },
+  "slot": "gearscope:textures/gui/slot.png",
+  "slot_cosmetic": "gearscope:textures/gui/slot_cosmetic.png"
+}

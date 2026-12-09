@@ -1,5 +1,8 @@
 package com.drehverschluss.gearscope.client;
 
+import com.drehverschluss.gearscope.client.style.GearscopeStyles;
+import com.drehverschluss.gearscope.client.style.SlotGroup;
+import com.drehverschluss.gearscope.client.style.StyleColor;
 import com.drehverschluss.gearscope.core.GearscopeLayout;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.ArrayList;
@@ -9,6 +12,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 
 /**
@@ -84,7 +88,7 @@ final class EffectTiles {
             int height = rect.getHeight();
             drawFrame(guiGraphics, x, y, width, height);
             if (effect.isAmbient()) {
-                guiGraphics.renderOutline(x, y, width, height, GearscopeStyle.EFFECT_AMBIENT);
+                guiGraphics.renderOutline(x, y, width, height, GearscopeStyle.color(StyleColor.EFFECT_AMBIENT));
             }
 
             int iconSize = this.layout.effectTileIconSize;
@@ -98,12 +102,12 @@ final class EffectTiles {
                 guiGraphics.pose().pushPose();
                 guiGraphics.pose().translate(x + width - 2 - font.width(level) * 0.5F, y + 2, 0.0F);
                 guiGraphics.pose().scale(0.5F, 0.5F, 1.0F);
-                guiGraphics.drawString(font, level, 0, 0, GearscopeStyle.EFFECT_TILE_NEUTRAL, true);
+                guiGraphics.drawString(font, level, 0, 0, GearscopeStyle.color(StyleColor.EFFECT_TILE_NEUTRAL), true);
                 guiGraphics.pose().popPose();
             }
             Component duration = ActiveEffects.duration(effect);
-            int color = ActiveEffects.categoryColor(effect, GearscopeStyle.EFFECT_TILE_BENEFICIAL,
-                    GearscopeStyle.EFFECT_TILE_HARMFUL, GearscopeStyle.EFFECT_TILE_NEUTRAL);
+            int color = ActiveEffects.categoryColor(effect, GearscopeStyle.color(StyleColor.EFFECT_TILE_BENEFICIAL),
+                    GearscopeStyle.color(StyleColor.EFFECT_TILE_HARMFUL), GearscopeStyle.color(StyleColor.EFFECT_TILE_NEUTRAL));
             int textWidth = font.width(duration);
             float scale = Math.min(1.0F, (width - 3) / (float) Math.max(1, textWidth));
             guiGraphics.pose().pushPose();
@@ -125,8 +129,15 @@ final class EffectTiles {
         return null;
     }
 
-    /** The 18x18 slot frame stretched to any size: 2 px corners and edges, stretched middle. */
+    /**
+     * The style's 18x18 slot texture of the "effects" group stretched to any size: 2 px corners and edges, stretched
+     * middle. Nothing if the style has none for effect tiles.
+     */
     private static void drawFrame(GuiGraphics guiGraphics, int x, int y, int width, int height) {
+        ResourceLocation texture = GearscopeStyles.active().slotTexture(SlotGroup.EFFECTS);
+        if (texture == null) {
+            return;
+        }
         int middle = SLOT_TEXTURE - 2 * SLICE;
         int[] xs = {x, x + SLICE, x + width - SLICE};
         int[] ws = {SLICE, width - 2 * SLICE, SLICE};
@@ -137,7 +148,7 @@ final class EffectTiles {
         RenderSystem.enableBlend();
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 3; column++) {
-                guiGraphics.blit(GearscopeStyle.SLOT, xs[column], ys[row], ws[column], hs[row], uv[column], uv[row],
+                guiGraphics.blit(texture, xs[column], ys[row], ws[column], hs[row], uv[column], uv[row],
                         uvSize[column], uvSize[row], SLOT_TEXTURE, SLOT_TEXTURE);
             }
         }

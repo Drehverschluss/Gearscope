@@ -4,6 +4,7 @@ import com.drehverschluss.gearscope.client.resistances.AttributesInResists;
 import com.drehverschluss.gearscope.client.resistances.ResistanceDisplayMode;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
@@ -24,12 +25,26 @@ public final class GearscopeClientConfig {
     public static final ModConfigSpec.BooleanValue HIDE_UNCHANGED;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> COLLAPSED_GROUPS;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HIDDEN_ATTRIBUTES;
+    public static final ModConfigSpec.ConfigValue<String> STYLE;
+    public static final ModConfigSpec.BooleanValue SHOW_STYLE_BUTTON;
 
     private static final int MAX_ARMOR_HITS = 5;
     private static final List<Double> DEFAULT_ARMOR_HITS = List.of(0.25, 0.5, 1.0);
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
+        builder.comment("Look of the Gearscope screen").push("style");
+        STYLE = builder
+                .comment("The active style (namespace:name). Built in: gearscope:original, gearscope:hudscope, gearscope:vanilla,",
+                        "gearscope:ashen. Resource packs can add their own styles (assets/<namespace>/gearscope/styles/<name>.json,",
+                        "see docs/styles.md); all loaded styles are listed in the Gearscope settings screen (Mods -> Gearscope ->",
+                        "Config, or the style button on the Gearscope screen). An unknown style shows the original style.")
+                .translation("gearscope.configuration.activeStyle")
+                .define("style", "gearscope:original", value -> value instanceof String text && ResourceLocation.tryParse(text) != null);
+        SHOW_STYLE_BUTTON = builder
+                .comment("Show the style button (opens the style selection) next to the cosmetic button on the Gearscope screen")
+                .define("showStyleButton", true);
+        builder.pop();
         builder.comment("The Gearscope screen").push("screen");
         AUTO_SCALE = builder
                 .comment("Temporarily lower the GUI scale while Gearscope is open if the screen does not fit the window",
@@ -137,6 +152,11 @@ public final class GearscopeClientConfig {
             groups.add(groupId);
         }
         COLLAPSED_GROUPS.set(groups);
+        SPEC.save();
+    }
+
+    public static void setShowStyleButton(boolean show) {
+        SHOW_STYLE_BUTTON.set(show);
         SPEC.save();
     }
 

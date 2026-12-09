@@ -87,6 +87,11 @@ only loaded when the mod is installed. Without them, the corresponding feature i
   cosmetic variants. Cosmetic slots get a violet frame.
 - **Show on character**: like in Accessories' own screen, every accessory slot has a small switch at its top right
   corner that shows or hides the item on the character (the item stays equipped).
+- **Styles**: four built-in looks, switched in game without a restart: Original (wood, leather and parchment),
+  Hudscope (dark stone and copper), Vanilla (grey like the vanilla containers) and Ashen (inspired by the resource pack
+  Ashen 16x). Pick one in the Gearscope settings screen (Mods → Gearscope → Config, or the style button with the
+  palette next to the cosmetic button), with a small preview of every style. Resource packs can add their own styles,
+  and they show up in the selection too, see [docs/styles.md](docs/styles.md).
 
 ### Attributes on a scroll
 
@@ -160,6 +165,8 @@ Client config `config/gearscope-client.toml`:
 
 | Section | Option | Meaning |
 |---|---|---|
+| `style` | `style` | The active style, e.g. `gearscope:original` (default), `gearscope:hudscope`, `gearscope:vanilla`, `gearscope:ashen` or a style from a resource pack (`<namespace>:<name>`). An unknown style shows the original one and keeps the value. Easier to pick in the settings screen |
+| `style` | `showStyleButton` | Show the style button next to the cosmetic button on the Gearscope screen (default `true`) |
 | `screen` | `autoScale` | Temporarily lower the GUI scale if the screen does not fit (default `true`) |
 | `screen` | `closeContainersWithKey` | The Gearscope key also closes other container screens (chests, furnaces, backpacks ...), like the vanilla inventory key; not while a text field has focus and not in the creative inventory. Useful if Gearscope is bound to E and the vanilla inventory to another key (default `false`) |
 | `effects` | `display` | Where active effects are shown: `SCROLL_TAB` (default), `SCROLL_GROUP`, `TOP` (falls back to `SCROLL_TAB` without room above the frame) or `OFF`; applies right away |
@@ -190,10 +197,12 @@ rebuilt with the new values).
 | `assets/gearscope/gearscope/layout.json` | Position of every area, slot and button. Missing entries keep their default. Full reference: [docs/layout.md](docs/layout.md) |
 | `assets/gearscope/gearscope/slot_places.json` | Which Accessories slot type goes to which named place, e.g. `"ring": ["body_left_mid", "body_right_mid"]`. Slots without a free place go to the tabs. All place names and positions (four body rows: `*_top`, `*_mid`, `*_waist`, `*_low`, each with `*_outer_*` columns) are listed in [docs/layout.md](docs/layout.md) |
 | `assets/<namespace>/gearscope/attribute_groups.json` | Which attribute belongs to which group, e.g. `{ "groups": [ { "id": "offense", "order": 10, "attributes": ["minecraft:generic.attack_damage", "some_mod:*"] } ] }`. Files from all namespaces and packs are merged, so a pack only adds its own entries |
+| `assets/<namespace>/gearscope/styles/<name>.json` | A style (id `<namespace>:<name>`): background, slot textures (also per group of places, or none), filter and colors. Every style from every pack shows up in the selection; a file with the same path replaces a built-in style. Full reference: [docs/styles.md](docs/styles.md) |
 | `assets/gearscope/gearscope/resistances.json` | Rows of the resistance display (damage type per row, groups such as "Spells" incl. members taken from a damage type tag, sub rows, icons), attribute sources and how accessory slots are treated. Full reference: [docs/resistances.md](docs/resistances.md) |
 
 The background, slot frames and the fallback icon of accessory tabs are normal textures under
-`assets/gearscope/textures/gui/`.
+`assets/gearscope/textures/gui/`; replacing the background or slot frames there changes the original style. The other
+built-in styles have their textures in `assets/gearscope/textures/gui/styles/<name>/`.
 
 ## Mod compatibility
 
@@ -232,6 +241,7 @@ The background, slot frames and the fallback icon of accessory tabs are normal t
 | `menu` | `GearscopeMenu`, its slot classes, menu type and server-side opening/reopening |
 | `network` | Payloads and their registration |
 | `client` | Screen, key binding, config, GUI scale override, layout and slot place loaders, style |
+| `client.style` | Styles: loader, active style, color keys, slot groups, settings screen and style button |
 | `client.attributes` | Attribute list, groups loader, icon handling, fallback tooltip |
 | `client.resistances` | Resistance calculation, `resistances.json` loader, Spell Power bridge (reflection) |
 | `compat.*` | Optional integrations (Accessories, Accessorify, Apotheosis, Apothic Attributes, Better Party, JEI, Polymorph, Quark, Sophisticated Backpacks, Inventory Sorter); only loaded when the mod is installed |

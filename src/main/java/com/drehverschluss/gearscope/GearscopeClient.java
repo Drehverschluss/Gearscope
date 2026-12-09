@@ -2,6 +2,10 @@ package com.drehverschluss.gearscope;
 
 import com.drehverschluss.gearscope.client.GearscopeClientConfig;
 import com.drehverschluss.gearscope.client.GearscopeKeyMappings;
+import com.drehverschluss.gearscope.client.GearscopeModButtons;
+import com.drehverschluss.gearscope.client.style.GearscopeConfigScreen;
+import com.drehverschluss.gearscope.client.style.StyleButton;
+import com.drehverschluss.gearscope.client.style.StylesLoader;
 import com.drehverschluss.gearscope.client.GearscopeReturn;
 import com.drehverschluss.gearscope.client.GearscopeScreen;
 import com.drehverschluss.gearscope.client.GearscopeSlotPlacer;
@@ -34,6 +38,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
@@ -41,7 +46,10 @@ import net.neoforged.neoforge.event.TagsUpdatedEvent;
 public class GearscopeClient {
     public GearscopeClient(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, GearscopeClientConfig.SPEC);
+        container.registerExtensionPoint(IConfigScreenFactory.class, GearscopeConfigScreen::create);
         GearscopeServices.setSlotPlacer(new GearscopeSlotPlacer());
+        // First in the mod button row, before the buttons of other mods.
+        GearscopeModButtons.register(new StyleButton());
 
         // Apothic Attributes is optional; its classes are only touched when it is installed.
         if (ModList.get().isLoaded(ApothicCompat.MOD_ID)) {
@@ -102,5 +110,6 @@ public class GearscopeClient {
         event.registerReloadListener(new SlotPlacesLoader());
         event.registerReloadListener(new AttributeGroupsLoader());
         event.registerReloadListener(new ResistancesLoader());
+        event.registerReloadListener(new StylesLoader());
     }
 }

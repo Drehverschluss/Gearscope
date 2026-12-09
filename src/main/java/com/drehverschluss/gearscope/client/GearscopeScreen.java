@@ -2,6 +2,10 @@ package com.drehverschluss.gearscope.client;
 
 import com.drehverschluss.gearscope.Gearscope;
 import com.drehverschluss.gearscope.client.attributes.AttributeListPanel;
+import com.drehverschluss.gearscope.client.style.GearscopeStyles;
+import com.drehverschluss.gearscope.client.style.SlotGroup;
+import com.drehverschluss.gearscope.client.style.StyleColor;
+import com.drehverschluss.gearscope.client.style.StyleDefinition;
 import com.drehverschluss.gearscope.core.AccessoryPlacement;
 import com.drehverschluss.gearscope.core.AccessorySlotSpec;
 import com.drehverschluss.gearscope.core.GearscopeLayout;
@@ -18,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.Rect2i;
@@ -63,6 +68,8 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     private final List<String> tabs = new ArrayList<>();
     private final Map<String, Integer> tabSlotCounts = new HashMap<>();
     private final Map<String, ResourceLocation> tabIcons = new HashMap<>();
+    // Style slot group of each accessory slot (by menu index): body places and strips, or group tabs.
+    private final Map<Integer, SlotGroup> accessoryGroups = new HashMap<>();
     private final boolean hasAccessories;
     private final AttributeListPanel attributePanel = new AttributeListPanel(this.layout);
     private final EffectTiles effectTiles = new EffectTiles(this.layout);
@@ -73,6 +80,11 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     private boolean swallowUntilRelease;
     // Whether the player closed the screen (Esc / keys); otherwise the server or another screen replaced it.
     private boolean closedByPlayer;
+    // Set while a screen that returns to this one (the settings screen) is being opened.
+    private boolean openingChildScreen;
+    // After a child screen: the release of the click that closed it ("Done") arrives here; with an item on the cursor
+    // and the mouse outside the frame, vanilla would drop the item. Cleared by the next click on this screen.
+    private boolean swallowReleaseAfterChild;
 
     public GearscopeScreen(GearscopeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -82,6 +94,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
         for (GearscopeMenu.AccessoryEntry entry : menu.accessoryEntries()) {
             AccessoryPlacement placement = entry.placement();
+            this.accessoryGroups.put(entry.slot().index, placement.isInTab() ? SlotGroup.TAB_SLOTS : SlotGroup.PLACES);
             if (!entry.meta().cosmetic() && placement.isInTab()) {
                 if (!this.tabSlotCounts.containsKey(placement.tab())) {
                     this.tabs.add(placement.tab());
@@ -119,8 +132,28 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         super.init();
     }
 
+    /**
+     * Shows a screen that later returns to this one (like JEI's recipe screen): the menu stays open on the server and
+     * on the client, so the carried item, the crafting grid and its result stay where they are.
+     */
+    public void openChildScreen(Screen child) {
+        this.openingChildScreen = true;
+        try {
+            this.minecraft.setScreen(child);
+        } finally {
+            this.openingChildScreen = false;
+        }
+        this.swallowReleaseAfterChild = true;
+    }
+
     @Override
     public void removed() {
+        if (this.openingChildScreen) {
+            // Not AbstractContainerScreen#removed: it would tell the menu it was closed (the client clears the crafting
+            // result then, and the server would not send it again). Only the GUI scale goes back to normal.
+            GuiScaleOverride.restore(this.minecraft);
+            return;
+        }
         super.removed();
         GuiScaleOverride.restore(this.minecraft);
         if (!this.closedByPlayer) {
@@ -252,11 +285,13 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         int left = this.leftPos;
         int top = this.topPos;
 
-        // Painted background (3x resolution by default), scaled to the screen size; linear filtering suits a painting.
-        this.minecraft.getTextureManager().getTexture(this.layout.backgroundTexture).setFilter(true, false);
-        guiGraphics.blit(this.layout.backgroundTexture, left, top, this.imageWidth, this.imageHeight, 0, 0,
-                this.layout.backgroundTextureWidth, this.layout.backgroundTextureHeight,
-                this.layout.backgroundTextureWidth, this.layout.backgroundTextureHeight);
+        // Background of the active style (3x resolution by default), scaled to the screen size; linear filtering suits a
+        // painting, nearest suits pixel art. Read every frame, so a style change applies right away.
+        StyleDefinition style = GearscopeStyles.active();
+        StyleDefinition.Background background = style.background(this.layout);
+        this.minecraft.getTextureManager().getTexture(background.texture()).setFilter(style.linearFilter(), false);
+        guiGraphics.blit(background.texture(), left, top, this.imageWidth, this.imageHeight, 0, 0,
+                background.width(), background.height(), background.width(), background.height());
         this.attributePanel.render(guiGraphics, left, top, mouseX, mouseY);
         this.renderCraftingArrow(guiGraphics);
 
@@ -269,15 +304,18 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
                 this.layout.playerScale, this.layout.playerYOffset,
                 this.xMouse, this.yMouse, this.minecraft.player);
 
-        // Frame under every visible slot (none for empty places); violet for cosmetic slots.
+        // Frame under every visible slot (none for empty places), from the style's texture for the slot's group (none
+        // if the background draws that group); cosmetic slots always use the cosmetic texture.
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         int frameSize = GearscopeStyle.SLOT_TEXTURE_SIZE;
         for (Slot slot : this.menu.slots) {
             if (slot.isActive()) {
                 ResourceLocation frame = slot instanceof ToggleableSlot toggleable && toggleable.gearscope$isCosmetic()
-                        ? GearscopeStyle.SLOT_COSMETIC : GearscopeStyle.SLOT;
-                guiGraphics.blit(frame, left + slot.x - 1, top + slot.y - 1, 0, 0, frameSize, frameSize, frameSize, frameSize);
+                        ? style.slotCosmetic() : style.slotTexture(this.slotGroup(slot));
+                if (frame != null) {
+                    guiGraphics.blit(frame, left + slot.x - 1, top + slot.y - 1, 0, 0, frameSize, frameSize, frameSize, frameSize);
+                }
             }
         }
         RenderSystem.disableBlend();
@@ -294,6 +332,31 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
             this.effectTiles.render(guiGraphics, this.font, effects,
                     this.effectTiles.tileRects(effects.size(), left, top, this.imageWidth));
         }
+    }
+
+    /** The style slot group of a menu slot (see the slot order in GearscopeMenu). */
+    private SlotGroup slotGroup(Slot slot) {
+        int index = slot.index;
+        if (index == GearscopeMenu.RESULT_SLOT) {
+            return SlotGroup.RESULT;
+        }
+        if (index < GearscopeMenu.CRAFT_SLOT_END) {
+            return SlotGroup.CRAFTING;
+        }
+        if (index < GearscopeMenu.ARMOR_SLOT_END) {
+            return SlotGroup.ARMOR;
+        }
+        if (index == GearscopeMenu.OFFHAND_SLOT) {
+            return SlotGroup.OFFHAND;
+        }
+        if (index < GearscopeMenu.INV_SLOT_END) {
+            return SlotGroup.INVENTORY;
+        }
+        if (index < GearscopeMenu.HOTBAR_SLOT_END) {
+            return SlotGroup.HOTBAR;
+        }
+        // Accessory slots; the cosmetic armor slots after them sit in the armor places.
+        return this.accessoryGroups.getOrDefault(index, SlotGroup.ARMOR);
     }
 
     // --- Effects ---
@@ -413,7 +476,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         int centerX = this.leftPos + this.layout.resultX + 8;
         int y = this.topPos + this.layout.craftArrowY;
         for (int row = 0; row < 4; row++) {
-            guiGraphics.fill(centerX - 3 + row, y + row, centerX + 4 - row, y + row + 1, GearscopeStyle.ARROW);
+            guiGraphics.fill(centerX - 3 + row, y + row, centerX + 4 - row, y + row + 1, GearscopeStyle.color(StyleColor.ARROW));
         }
     }
 
@@ -427,8 +490,8 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
             int x = this.leftPos + this.layout.modButtonsX + i * this.layout.modButtonStep;
             int y = this.topPos + this.layout.modButtonsY;
             boolean hovered = mouseX >= x && mouseX < x + size && mouseY >= y && mouseY < y + size;
-            guiGraphics.fill(x, y, x + size, y + size, hovered ? GearscopeStyle.COSMETIC_ACTIVE_FILL : GearscopeStyle.COSMETIC_FILL);
-            guiGraphics.renderOutline(x, y, size, size, hovered ? GearscopeStyle.ARROW_HOVER : GearscopeStyle.COSMETIC_BORDER);
+            guiGraphics.fill(x, y, x + size, y + size, hovered ? GearscopeStyle.color(StyleColor.MOD_BUTTON_HOVER_FILL) : GearscopeStyle.color(StyleColor.MOD_BUTTON_FILL));
+            guiGraphics.renderOutline(x, y, size, size, hovered ? GearscopeStyle.color(StyleColor.MOD_BUTTON_HOVER_BORDER) : GearscopeStyle.color(StyleColor.MOD_BUTTON_BORDER));
             buttons.get(i).renderIcon(guiGraphics, x + 1, y + 1, size - 2);
         }
     }
@@ -450,8 +513,8 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         int y = this.topPos + this.layout.cosmeticButtonY;
         int size = this.layout.cosmeticButtonSize;
         boolean active = GearscopeClientState.cosmeticMode;
-        guiGraphics.fill(x, y, x + size, y + size, active ? GearscopeStyle.COSMETIC_ACTIVE_FILL : GearscopeStyle.COSMETIC_FILL);
-        guiGraphics.renderOutline(x, y, size, size, active ? GearscopeStyle.COSMETIC_ACTIVE_BORDER : GearscopeStyle.COSMETIC_BORDER);
+        guiGraphics.fill(x, y, x + size, y + size, active ? GearscopeStyle.color(StyleColor.COSMETIC_ACTIVE_FILL) : GearscopeStyle.color(StyleColor.COSMETIC_FILL));
+        guiGraphics.renderOutline(x, y, size, size, active ? GearscopeStyle.color(StyleColor.COSMETIC_ACTIVE_BORDER) : GearscopeStyle.color(StyleColor.COSMETIC_BORDER));
         guiGraphics.blit(COSMETIC_ICON, x + 1, y + 1, size - 2, size - 2, 0, 0, 32, 32, 32, 32);
     }
 
@@ -469,10 +532,10 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
             int y = this.topPos + relY;
             boolean selected = tab.equals(currentTab);
             boolean hovered = this.isOver(mouseX, mouseY, this.layout.tabX, relY, this.layout.tabWidth, this.layout.tabHeight);
-            int fill = selected ? GearscopeStyle.TAB_SELECTED_FILL : hovered ? GearscopeStyle.TAB_HOVER_FILL : GearscopeStyle.TAB_FILL;
+            int fill = selected ? GearscopeStyle.color(StyleColor.TAB_SELECTED_FILL) : hovered ? GearscopeStyle.color(StyleColor.TAB_HOVER_FILL) : GearscopeStyle.color(StyleColor.TAB_FILL);
             guiGraphics.fill(x, y, x + this.layout.tabWidth, y + this.layout.tabHeight, fill);
             guiGraphics.renderOutline(x, y, this.layout.tabWidth, this.layout.tabHeight,
-                    selected ? GearscopeStyle.TAB_SELECTED_BORDER : GearscopeStyle.TAB_BORDER);
+                    selected ? GearscopeStyle.color(StyleColor.TAB_SELECTED_BORDER) : GearscopeStyle.color(StyleColor.TAB_BORDER));
             // Group icons are plain textures (assets/<ns>/textures/<icon>.png), drawn whole into 8x8
             // regardless of their actual size.
             guiGraphics.blit(this.tabIconTexture(tab), x + 1, y + 2, 8, 8, 0, 0, 1, 1, 1, 1);
@@ -497,7 +560,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         int width = this.layout.arrowWidth;
         int height = this.layout.arrowHeight;
         boolean hovered = enabled && this.isOver(mouseX, mouseY, relX, relY, width, height);
-        int color = !enabled ? GearscopeStyle.ARROW_DISABLED : hovered ? GearscopeStyle.ARROW_HOVER : GearscopeStyle.ARROW;
+        int color = !enabled ? GearscopeStyle.color(StyleColor.ARROW_DISABLED) : hovered ? GearscopeStyle.color(StyleColor.ARROW_HOVER) : GearscopeStyle.color(StyleColor.ARROW);
         int centerX = x + width / 2;
         int centerY = y + height / 2;
         // Small 3-pixel triangles.
@@ -517,7 +580,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         }
         GearscopeModButtons.ModButton modButton = this.modButtonAt(mouseX, mouseY);
         if (modButton != null) {
-            guiGraphics.renderTooltip(this.font, modButton.tooltip(), mouseX, mouseY);
+            guiGraphics.renderComponentTooltip(this.font, modButton.tooltipLines(), mouseX, mouseY);
             return;
         }
         if (this.hoveredSlot instanceof ToggleableSlot toggleable && !this.hoveredSlot.hasItem()) {
@@ -599,6 +662,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        this.swallowReleaseAfterChild = false;
         if (this.clickRenderToggle(mouseX, mouseY, button)) {
             return true;
         }
@@ -642,6 +706,10 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.swallowReleaseAfterChild) {
+            this.swallowReleaseAfterChild = false;
+            return true;
+        }
         if (this.swallowUntilRelease) {
             this.swallowUntilRelease = false;
             return true;

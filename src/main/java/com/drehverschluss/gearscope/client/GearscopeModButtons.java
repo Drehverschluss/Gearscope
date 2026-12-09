@@ -25,6 +25,11 @@ public final class GearscopeModButtons {
 
         Component tooltip();
 
+        /** Tooltip lines; by default only {@link #tooltip()}. */
+        default List<Component> tooltipLines() {
+            return List.of(this.tooltip());
+        }
+
         /** Called on a left click; Gearscope plays the click sound. */
         void onClick(GearscopeScreen screen);
     }

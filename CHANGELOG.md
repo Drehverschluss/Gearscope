@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0
+
+NeoForge 1.21.1 · client & server
+
+**Styles**
+
+- Gearscope now comes in four looks you can switch in game, without a restart: Original (wood, leather and parchment), Hudscope (dark stone and copper, with the inventory and crafting grid as one recessed field), Vanilla (grey like the vanilla containers) and Ashen (ashen grey with grids, inspired by the resource pack Ashen 16x by Aim__Boot).
+- The Vanilla style is for everyone who asked in the CurseForge comments for a Gearscope that looks like the normal Minecraft screens.
+- New settings screen (Mods → Gearscope → Config): every style as a card with a small preview, name and description. A click switches the style at once and saves it.
+- New style button with a little palette next to the cosmetic button. It opens the settings screen and brings you back to Gearscope afterwards, with everything still in place: the item on your cursor, the crafting grid and its result. You can hide the button in the settings.
+- "All settings …" in the settings screen opens NeoForge's config screen for everything else.
+
+**For modpacks and resource packs**
+
+- Styles are data-driven: a resource pack can add its own style with a file `assets/<namespace>/gearscope/styles/<name>.json` (background, slot textures, colors), and it shows up in the selection. A pack can also replace one of the built-in styles. Format: [docs/styles.md](docs/styles.md).
+- A style can give groups of places (armor, inventory, hotbar, crafting grid …) their own slot texture or none at all, when the background already draws them.
+- Every color Gearscope draws itself (tabs, arrows, buttons, the attribute list) belongs to the style now.
+- New client options in `[style]`: `style` (the active style, default `gearscope:original`) and `showStyleButton` (default on).
+- Resource packs that replace Gearscope's old textures (`textures/gui/background.png`, `slot.png`, `slot_cosmetic.png`) still work; they change the Original style. The `background` section of `layout.json` still applies to the Original style.
+- If the chosen style is missing (e.g. its resource pack is off), Gearscope shows the Original style, writes one warning to the log and keeps the setting.
+
+No network changes: 0.5.0 works together with a 0.4.0 server or client.
+
 ## 0.4.0
 
 NeoForge 1.21.1 · client & server

@@ -49,7 +49,7 @@ then the strips, then the tabs. Places added by a resource pack come after the b
 | Section | Key | Type | Meaning |
 |---|---|---|---|
 | `screen` | `width`, `height` | int | Logical panel size. Gearscope lowers the GUI scale while the screen is open if this size does not fit (client config `autoScale`). |
-| `background` | `texture` | resource location | Background texture. |
+| `background` | `texture` | resource location | Background texture of every style without its own background, i.e. of the original style (see [styles.md](styles.md)). |
 | | `texture_width`, `texture_height` | int | Real texture size; it is drawn scaled to the panel size. |
 | `armor` | `x` | int | X of the armor column. |
 | | `y` | int[4] | Y of head, chest, legs, feet slots. |

@@ -11,6 +11,9 @@ Parts of the code are adapted from other MIT-licensed mods (Apothic Attributes, 
 - The background of the character screen (wooden frame, niche with pedestal, scroll) is my own work.
 - The mod logo is my own work. Its frame and magnifying glass are the same as in the logos of my mods Perilscope, Packscope and Statscope, so they belong together.
 - The slot frames (`slot.png`, `slot_cosmetic.png`) and the fallback tab icon (`tab_unknown.png`) are my own work, made for Gearscope.
+- The backgrounds of the styles Hudscope, Vanilla and Ashen (`textures/gui/styles/`) and their slot textures are my own work. The painted parts (stone niche, the Ashen scroll) were made with Dream Lab, the rest is drawn by my own scripts.
+- The Ashen style is inspired by the resource pack **Ashen 16x** by Aim__Boot: only its color palette and the way its containers are built served as a model. No file of Ashen 16x is used or shipped.
+- The style button icon (`style_button.png`, palette and brush) is my own work, drawn by a script.
 - The tab icons (sword, shield, potion) and the fallback icons of the resistance rows are vanilla items, drawn at runtime. Attribute icons come from attribute icon resource packs installed by the player; Gearscope ships none of them.
 - With Better Party installed, its party button is drawn with Better Party's own textures, loaded from Better Party at runtime; Gearscope does not ship any of them.
 
