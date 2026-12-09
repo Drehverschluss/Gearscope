@@ -25,7 +25,9 @@ resistance you have, laid out on a parchment scroll and updated live while you c
 
 ## Screenshots
 
-<!-- Screenshots will be added later. -->
+![The four built-in styles of Gearscope: Original, Hudscope, Vanilla and Ashen](docs/images/gearscope-styles.png)
+
+*The four built-in styles, switched in game without a restart. Resource packs can add their own, see [docs/styles.md](docs/styles.md).*
 
 ## How it works
 
