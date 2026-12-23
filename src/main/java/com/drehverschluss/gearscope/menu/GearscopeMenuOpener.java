@@ -2,6 +2,7 @@ package com.drehverschluss.gearscope.menu;
 
 import com.drehverschluss.gearscope.Gearscope;
 import com.drehverschluss.gearscope.core.AccessorySlotSpec;
+import com.drehverschluss.gearscope.core.CoinPurse;
 import com.drehverschluss.gearscope.core.GearscopeServices;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,11 @@ public final class GearscopeMenuOpener {
     }
 
     public static void open(ServerPlayer player) {
+        // The purse balance first, so it is right in the first frame (one port never sends it on login or respawn).
+        CoinPurse purse = GearscopeServices.coinPurse();
+        if (purse != null) {
+            purse.sync(player);
+        }
         List<AccessorySlotSpec> specs = AccessorySlotSpec.capped(GearscopeServices.slotSource().collectSpecs(player, List.of()));
         openMenu(player, specs, false);
     }

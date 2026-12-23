@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.6.0
+
+NeoForge 1.21.1 · client & server
+
+**Coin purse of Numismatic Overhaul**
+
+- Gearscope now has the coin purse that Numismatic Overhaul adds to the vanilla inventory. Thanks to the player who asked for it!
+- It works with both NeoForge ports, Numismatic Overhaul Reforged Again and Numismatic Overhaul: Neoforged, and looks and behaves the same with either one.
+- The purse button sits at the top right of the niche, across from the cosmetic button. Hover over it to see your balance, and Shift + click it to store all coins and money bags from your inventory.
+- A click opens a small window in the colors of your style. Pick how many gold, silver and bronze coins you want (hold Shift for steps of 10) and take them out, or hold Ctrl + Shift to take out everything.
+- While the window is open, the accessory slots behind it are out of reach, so a click never hits a slot you can't see. They work again as soon as you close it.
+- The purse needs Gearscope 0.6.0 on the client and the server. With an older version on one side you can still play together, only the button is missing.
+
+**For style makers and modpacks**
+
+- `"purse_button"` in `layout.json` and in the `"layout"` of a style moves the purse button. The window follows it.
+- Eight new style colors for the window: `popup_fill`, `popup_border`, `popup_light`, `popup_dark`, `popup_field`, `popup_field_dark`, `popup_field_light` and `popup_text`. A style that leaves them out gets the colors of the original style.
+- Format: [docs/layout.md](docs/layout.md) and [docs/styles.md](docs/styles.md).
+
 ## 0.5.1
 
 NeoForge 1.21.1 · client & server

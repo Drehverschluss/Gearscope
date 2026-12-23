@@ -63,6 +63,8 @@ them, Gearscope turns cosmetic armor off and logs it once instead of crashing.
 | Quark | `4.1-488` | optional |
 | Accessorify | `2.4.0-beta.5` | optional |
 | Better Party | `1.1.7` | optional |
+| Numismatic Overhaul Reforged Again | `2.0.1` | optional (coin purse) |
+| Numismatic Overhaul: Neoforged | `4.0.0` | optional (coin purse, the other port of the same mod) |
 | Apotheosis | `1.21.1-8.9.0` | optional (damage reduction affixes and gems in the resistance display) |
 | Spell Power | `1.6.0+1.21.1` | optional (spell resistance and spell schools in the resistance display) |
 | Spell Engine | `1.10.9+1.21.1` | optional ("Damage Taken" in the resistance display) |
@@ -232,6 +234,10 @@ built-in styles have their textures in `assets/gearscope/textures/gui/styles/<na
   closing the container returns to Gearscope.
 - **Better Party**: its party button appears next to the cosmetic button (following Better Party's "inventory
   button" setting and icon choice) and opens the party screen; closing it returns to Gearscope.
+- **Numismatic Overhaul Reforged Again** and **Numismatic Overhaul: Neoforged** (two ports of the same mod, install
+  one of them): the coin purse has its own button at the top right of the niche (`purse_button` in `layout.json`). A
+  click opens a small window in the colors of the active style to take coins out, Shift + click stores all coins from
+  your inventory. Needs Gearscope 0.6.0 on the client and the server; otherwise only the button is missing.
 - **Apotheosis**, **Spell Power**, **Spell Engine**: resistance sources, see [Resistances](#resistances).
 
 ## Project layout
@@ -246,7 +252,7 @@ built-in styles have their textures in `assets/gearscope/textures/gui/styles/<na
 | `client.style` | Styles: loader, active style, color keys, slot groups, settings screen and style button |
 | `client.attributes` | Attribute list, groups loader, icon handling, fallback tooltip |
 | `client.resistances` | Resistance calculation, `resistances.json` loader, Spell Power bridge (reflection) |
-| `compat.*` | Optional integrations (Accessories, Accessorify, Apotheosis, Apothic Attributes, Better Party, JEI, Polymorph, Quark, Sophisticated Backpacks, Inventory Sorter); only loaded when the mod is installed |
+| `compat.*` | Optional integrations (Accessories, Accessorify, Apotheosis, Apothic Attributes, Better Party, JEI, Numismatic Overhaul, Polymorph, Quark, Sophisticated Backpacks, Inventory Sorter); only loaded when the mod is installed |
 
 ## Development
 
@@ -297,5 +303,7 @@ license texts are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (also incl
 - Inspired by **Character Not Container** by CappleApple (idea only, no code used).
 - With Better Party installed, its party button is drawn with Better Party's own textures, loaded from Better
   Party at runtime; Gearscope does not ship any of them.
+- With Numismatic Overhaul installed, the purse button and window use its bag and coin textures, loaded from the mod at
+  runtime; Gearscope does not ship any of them.
 - Gearscope is an unofficial companion and not affiliated with any of these mods.
 - Bug reports and suggestions: [issue tracker](https://github.com/Drehverschluss/Gearscope/issues).

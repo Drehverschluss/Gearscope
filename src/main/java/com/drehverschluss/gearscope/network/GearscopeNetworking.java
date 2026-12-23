@@ -31,6 +31,10 @@ public final class GearscopeNetworking {
                 GearscopeNetworking::handleDamageReductionRequest);
         registrar.playToClient(DamageReductionResponsePayload.TYPE, DamageReductionResponsePayload.STREAM_CODEC,
                 (payload, context) -> damageReductionReceiver.accept(payload));
+        // Since 0.6.0, optional: older versions with the same protocol can still connect. The client only offers the
+        // purse when the server knows this payload.
+        registrar.optional().playToServer(PurseActionPayload.TYPE, PurseActionPayload.STREAM_CODEC,
+                GearscopeNetworking::handlePurseAction);
     }
 
     public static void setDamageReductionReceiver(Consumer<DamageReductionResponsePayload> receiver) {
@@ -40,6 +44,12 @@ public final class GearscopeNetworking {
     private static void handleDamageReductionRequest(DamageReductionRequestPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer serverPlayer) {
             DamageReductionResponder.handle(payload, serverPlayer);
+        }
+    }
+
+    private static void handlePurseAction(PurseActionPayload payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer serverPlayer) {
+            PurseActionHandler.handle(payload, serverPlayer);
         }
     }
 

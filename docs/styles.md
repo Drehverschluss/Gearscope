@@ -180,10 +180,18 @@ they have the same dark background everywhere.
 | `cosmetic_border` | `#FFCDA55A` | … border |
 | `cosmetic_active_fill` | `#FF3C2418` | … while cosmetic mode is on, fill |
 | `cosmetic_active_border` | `#FFB48CDC` | … while cosmetic mode is on, border |
-| `mod_button_fill` | `#FF28120C` | Buttons next to the cosmetic button (style button, other mods): fill |
+| `mod_button_fill` | `#FF28120C` | Buttons next to the cosmetic button (style button, other mods), the coin purse button and the buttons in its window: fill |
 | `mod_button_border` | `#FFCDA55A` | … border |
 | `mod_button_hover_fill` | `#FF3C2418` | … under the mouse, fill |
 | `mod_button_hover_border` | `#FFF5DCA0` | … under the mouse, border |
+| `popup_fill` | `#FF2A1A10` | Small windows Gearscope draws itself (the coin purse window): surface |
+| `popup_border` | `#FFCDA55A` | … outer frame and pointer |
+| `popup_light` | `#FF4A3018` | … inner edge, top and left |
+| `popup_dark` | `#FF180D07` | … inner edge, bottom and right |
+| `popup_field` | `#FF120A06` | … recessed number field, fill |
+| `popup_field_dark` | `#FF0A0503` | … number field, edge top and left |
+| `popup_field_light` | `#FF82643E` | … number field, edge bottom and right |
+| `popup_text` | `#FFF0E0BC` | … numbers (drawn with a shadow) |
 | `attr_text` | `#FF3A2414` | Attribute list: text (names, values without change) |
 | `attr_header` | `#FF6E1C18` | … group headers, their arrow and line, the title |
 | `attr_better` | `#FF1E641E` | … values better than the base value, beneficial effects, resistances |

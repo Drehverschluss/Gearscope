@@ -34,6 +34,16 @@ public enum StyleColor {
     MOD_BUTTON_HOVER_FILL("mod_button_hover_fill", 0xFF3C2418),
     MOD_BUTTON_HOVER_BORDER("mod_button_hover_border", 0xFFF5DCA0),
 
+    // Small windows Gearscope draws itself (the coin purse): surface, frame, inner bevel, recessed number fields.
+    POPUP_FILL("popup_fill", 0xFF2A1A10),
+    POPUP_BORDER("popup_border", 0xFFCDA55A),
+    POPUP_LIGHT("popup_light", 0xFF4A3018),
+    POPUP_DARK("popup_dark", 0xFF180D07),
+    POPUP_FIELD("popup_field", 0xFF120A06),
+    POPUP_FIELD_DARK("popup_field_dark", 0xFF0A0503),
+    POPUP_FIELD_LIGHT("popup_field_light", 0xFF82643E),
+    POPUP_TEXT("popup_text", 0xFFF0E0BC),
+
     // Attribute list on the scroll.
     ATTR_TEXT("attr_text", 0xFF3A2414),
     ATTR_HEADER("attr_header", 0xFF6E1C18),

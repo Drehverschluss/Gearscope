@@ -71,6 +71,7 @@ then the strips, then the tabs. Places added by a resource pack come after the b
 | | `y`, `step`, `rows` | int | First row, row distance and rows per page. |
 | | `page_prev_x`, `page_next_x` | int | Page arrows. |
 | `cosmetic_button` | `x`, `y`, `size` | int | Cosmetic toggle button. |
+| `purse_button` | `x`, `y`, `size` | int | Coin purse button (only with Numismatic Overhaul installed), by default at the top right of the niche, mirrored to the cosmetic button. Its window opens 4 px below the button, right-aligned with it (56 × 69 px); it stays inside the panel, and without room below it opens above the button. |
 | `recipe_button` | `x`, `y`, `size` | int | Polymorph's recipe selection button (only with Polymorph installed). |
 | `mod_buttons` | `x`, `y` | int | First button of other mods (e.g. Better Party's party button); more follow to the right. |
 | | `size`, `step` | int | Button size and distance from one button to the next. |

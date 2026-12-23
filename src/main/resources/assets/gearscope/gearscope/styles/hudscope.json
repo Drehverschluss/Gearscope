@@ -35,7 +35,15 @@
     "mod_button_fill": "#1A1418",
     "mod_button_border": "#A87A61",
     "mod_button_hover_fill": "#2E2428",
-    "mod_button_hover_border": "#E9C194"
+    "mod_button_hover_border": "#E9C194",
+    "popup_fill": "#262126",
+    "popup_border": "#A87A61",
+    "popup_light": "#443A40",
+    "popup_dark": "#120E12",
+    "popup_field": "#120D14",
+    "popup_field_dark": "#080508",
+    "popup_field_light": "#846659",
+    "popup_text": "#F0DCCB"
   },
   "slot_size": 22,
   "slot_cosmetic_tray": "gearscope:textures/gui/styles/hudscope/slot_cosmetic_tray.png",
@@ -189,6 +197,10 @@
     },
     "cosmetic_button": {
       "x": 58,
+      "y": 20
+    },
+    "purse_button": {
+      "x": 232,
       "y": 20
     },
     "recipe_button": {

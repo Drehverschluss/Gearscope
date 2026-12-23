@@ -16,6 +16,7 @@ Parts of the code are adapted from other MIT-licensed mods (Apothic Attributes, 
 - The style button icon (`style_button.png`, palette and brush) is my own work, drawn by a script.
 - The tab icons (sword, shield, potion) and the fallback icons of the resistance rows are vanilla items, drawn at runtime. Attribute icons come from attribute icon resource packs installed by the player; Gearscope ships none of them.
 - With Better Party installed, its party button is drawn with Better Party's own textures, loaded from Better Party at runtime; Gearscope does not ship any of them.
+- With Numismatic Overhaul installed, the bag and coin icons of the coin purse are the mod's own textures, loaded from it at runtime; Gearscope does not ship any of them. The window around them is drawn by Gearscope.
 
 ## Inspiration
 
@@ -38,6 +39,8 @@ All of them are optional. Gearscope is compiled against some of them (`compileOn
 | Quark | Vazkii, WireSegal, MCVinnyq, Sully | see the license linked in the jar | opening shulker boxes in place |
 | Accessorify | pajic | MIT | opening the shulker box and ender chest accessory slots |
 | Better Party | MrStilu2k6 | All Rights Reserved | party button in Gearscope's mod button row |
+| [Numismatic Overhaul Reforged Again](https://modrinth.com/mod/numismatic-overhaul-reforged-again) | TallestRed, Nyfaria (Forge port), glisco, Pois1x, Noaaan (original mod) | MIT | coin purse: balance, coins, bag and coin icons |
+| [Numismatic Overhaul: Neoforged](https://github.com/NotSosig69/Numismatic-Overhaul-Neoforged) | Sosig, TallestRed, Nyfaria (earlier ports), glisco, Pois1x, Noaaan (original mod) | MIT | the same for the other port |
 | Inventory Sorter | cpw | GPLv3 | which slots are sorted (slot blacklist message) |
 | Mouse Tweaks | Ivan Molodetskikh (YaLTeR) | BSD-3-Clause | annotation that turns its wheel tweak off on the Gearscope screen |
 

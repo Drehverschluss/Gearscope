@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -59,6 +60,9 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     private static final int RENDER_TOGGLE_OFFSET_Y = -2;
     // Above slot items and their count (z 150-200), below the item on the cursor (z 232).
     private static final float RENDER_TOGGLE_Z = 210.0F;
+    // The purse window is drawn with depth test, so it needs the real depth: above the items in the slots (100 + 150) and
+    // their counts (100 + 200), below the item on the cursor (232 + 150).
+    private static final float PURSE_WINDOW_Z = 320.0F;
     // Places with this name prefix form the side strips (style slot group "strips").
     public static final String STRIP_PREFIX = "strip_";
 
@@ -76,11 +80,16 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     private final boolean hasAccessories;
     private final AttributeListPanel attributePanel = new AttributeListPanel(this.layout);
     private final EffectTiles effectTiles = new EffectTiles(this.layout);
+    // When this screen directly replaces another Gearscope screen (slots changed, other layout), the window stays open.
+    private final PurseWindow purse = new PurseWindow(this.layout,
+            Minecraft.getInstance().screen instanceof GearscopeScreen previous ? previous.purse : null);
 
     private float xMouse;
     private float yMouse;
     // Set after a click on a render toggle: the following drag and release belong to that click, not to a slot.
     private boolean swallowUntilRelease;
+    // Mouse buttons (bits) pressed on the purse window: their drag and release belong to the window.
+    private int purseMouseButtons;
     // Whether the player closed the screen (Esc / keys); otherwise the server or another screen replaced it.
     private boolean closedByPlayer;
     // Set while a screen that returns to this one (the settings screen) is being opened.
@@ -166,6 +175,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         this.menu.applyLayout(GearscopeLayout.current());
         GearscopeScreen next = new GearscopeScreen(this.menu, this.minecraft.player.getInventory(), this.title);
         next.swallowReleaseAfterChild = this.swallowReleaseAfterChild;
+        next.purseMouseButtons = this.purseMouseButtons;
         next.closedByPlayer = false;
         this.openingChildScreen = true;
         try {
@@ -292,6 +302,12 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         if (this.hasAccessories) {
             this.renderRenderToggles(guiGraphics, mouseX, mouseY);
         }
+        if (this.purse.isOpen()) {
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(0.0F, 0.0F, PURSE_WINDOW_Z);
+            this.purse.render(guiGraphics, this.font, mouseX - this.leftPos, mouseY - this.topPos);
+            guiGraphics.pose().popPose();
+        }
     }
 
     @Override
@@ -300,6 +316,15 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         this.attributePanel.setEffectMode(this.effectMode());
         this.attributePanel.setResistanceMode(GearscopeClientConfig.RESISTANCE_DISPLAY.get());
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+        this.xMouse = mouseX;
+        this.yMouse = mouseY;
+        if (this.isOverPurseWindow(mouseX, mouseY)) {
+            // Nothing below the window may show a tooltip.
+            if (this.menu.getCarried().isEmpty()) {
+                this.purse.renderTooltip(guiGraphics, this.font, mouseX - this.leftPos, mouseY - this.topPos, mouseX, mouseY);
+            }
+            return;
+        }
         Slot toggleSlot = this.menu.getCarried().isEmpty() ? this.renderToggleAt(mouseX, mouseY) : null;
         MobEffectInstance hoveredEffect = this.menu.getCarried().isEmpty() ? this.effectTileAt(mouseX, mouseY) : null;
         if (hoveredEffect != null) {
@@ -314,8 +339,6 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         if (this.hoveredSlot == null && this.menu.getCarried().isEmpty()) {
             this.attributePanel.renderTooltip(guiGraphics, this.leftPos, this.topPos, mouseX, mouseY);
         }
-        this.xMouse = mouseX;
-        this.yMouse = mouseY;
     }
 
     @Override
@@ -332,6 +355,11 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     protected void renderBg(GuiGraphics guiGraphics, float partialTick, int mouseX, int mouseY) {
         int left = this.leftPos;
         int top = this.topPos;
+        if (this.isOverPurseWindow(mouseX, mouseY)) {
+            // Nothing below the window looks hovered.
+            mouseX = Integer.MIN_VALUE / 2;
+            mouseY = Integer.MIN_VALUE / 2;
+        }
 
         // Background of the active style (3x resolution by default), scaled to the screen size; linear filtering suits a
         // painting, nearest suits pixel art. Read every frame, so a style change applies right away.
@@ -374,6 +402,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
             this.renderTabs(guiGraphics, mouseX, mouseY);
         }
         this.renderModButtons(guiGraphics, mouseX, mouseY);
+        this.renderPurseButton(guiGraphics, mouseX, mouseY);
 
         // Effect tiles above the frame (effect display TOP), drawn with the background so items stay on top.
         if (this.effectMode() == EffectDisplayMode.TOP) {
@@ -444,7 +473,74 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
         // A click on an effect tile must not drop the carried item like a click outside the screen.
-        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton) && this.effectTileAt(mouseX, mouseY) == null;
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton) && this.effectTileAt(mouseX, mouseY) == null
+                && !this.isOverPurseWindow(mouseX, mouseY);
+    }
+
+    // --- Coin purse (Numismatic Overhaul) ---
+
+    private boolean isOverPurseWindow(double mouseX, double mouseY) {
+        return this.purse.contains(mouseX - this.leftPos, mouseY - this.topPos);
+    }
+
+    /**
+     * The mouse belongs to the purse window over its whole area, so no slot below it is ever hovered. Vanilla and every mod
+     * that asks for the slot under the mouse (getSlotUnderMouse, findSlot) end up here: no highlight, tooltip, click,
+     * drag, number key, Q or F. The slots themselves stay as they are, so they work again as soon as the window is closed.
+     */
+    @Override
+    protected boolean isHovering(int x, int y, int width, int height, double mouseX, double mouseY) {
+        return super.isHovering(x, y, width, height, mouseX, mouseY) && !this.isOverPurseWindow(mouseX, mouseY);
+    }
+
+    /** Same look as the mod buttons; stays highlighted while the window is open. */
+    private void renderPurseButton(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        if (this.purse.available()) {
+            int x = this.leftPos + this.layout.purseButtonX;
+            int y = this.topPos + this.layout.purseButtonY;
+            int size = this.layout.purseButtonSize;
+            PurseWindow.renderBox(guiGraphics, x, y, size, size, this.purse.isOpen() || this.isOverPurseButton(mouseX, mouseY));
+            PurseWindow.renderBag(guiGraphics, x + 1, y + 1, size - 2);
+        }
+    }
+
+    private boolean isOverPurseButton(double mouseX, double mouseY) {
+        return this.isOver(mouseX, mouseY, this.layout.purseButtonX, this.layout.purseButtonY, this.layout.purseButtonSize, this.layout.purseButtonSize)
+                && this.purse.available();
+    }
+
+    /**
+     * Mouse press on the open purse window. Like {@link #clickRenderToggle} called from an early listener, so neither
+     * other mods nor the slots and buttons below the window see it, and again from mouseClicked as a fallback.
+     */
+    public boolean pressPurseWindow(double mouseX, double mouseY, int button) {
+        this.purseMouseButtons &= ~(1 << button);
+        if (!this.isOverPurseWindow(mouseX, mouseY)) {
+            return false;
+        }
+        this.swallowReleaseAfterChild = false;
+        this.purseMouseButtons |= 1 << button;
+        if (button == 0) {
+            this.purse.click(mouseX - this.leftPos, mouseY - this.topPos);
+        }
+        return true;
+    }
+
+    /** Whether this drag started on the purse window. */
+    public boolean isPurseWindowDrag(int button) {
+        return (this.purseMouseButtons & 1 << button) != 0;
+    }
+
+    /** Release of a press that started on the purse window, wherever the mouse is now (never drops the carried item). */
+    public boolean releasePurseWindow(int button) {
+        boolean pressed = this.isPurseWindowDrag(button);
+        this.purseMouseButtons &= ~(1 << button);
+        return pressed;
+    }
+
+    /** Whether the mouse wheel is over the purse window, which has no use for it. */
+    public boolean blocksScroll(double mouseX, double mouseY) {
+        return this.isOverPurseWindow(mouseX, mouseY);
     }
 
     // --- Render toggles (Accessories' per-slot "show on character" switch) ---
@@ -627,6 +723,10 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         if (!this.menu.getCarried().isEmpty()) {
             return;
         }
+        if (this.isOverPurseButton(mouseX, mouseY)) {
+            this.purse.renderButtonTooltip(guiGraphics, this.font, mouseX, mouseY);
+            return;
+        }
         GearscopeModButtons.ModButton modButton = this.modButtonAt(mouseX, mouseY);
         if (modButton != null) {
             guiGraphics.renderComponentTooltip(this.font, modButton.tooltipLines(), mouseX, mouseY);
@@ -712,7 +812,11 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         this.swallowReleaseAfterChild = false;
-        if (this.clickRenderToggle(mouseX, mouseY, button)) {
+        if (this.pressPurseWindow(mouseX, mouseY, button) || this.clickRenderToggle(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (button == 0 && this.isOverPurseButton(mouseX, mouseY)) {
+            this.purse.clickButton();
             return true;
         }
         GearscopeModButtons.ModButton modButton = button == 0 ? this.modButtonAt((int) mouseX, (int) mouseY) : null;
@@ -744,7 +848,7 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (this.swallowUntilRelease) {
+        if (this.swallowUntilRelease || this.isPurseWindowDrag(button)) {
             return true;
         }
         if (this.attributePanel.mouseDragged(this.topPos, mouseY)) {
@@ -755,6 +859,9 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.releasePurseWindow(button)) {
+            return true;
+        }
         if (this.swallowReleaseAfterChild) {
             this.swallowReleaseAfterChild = false;
             return true;
@@ -771,6 +878,9 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (this.blocksScroll(mouseX, mouseY)) {
+            return true;
+        }
         // Over the tab column the wheel scrolls the tabs (one tab per notch); the selected tab stays selected
         // even when it scrolls out of view.
         if (this.hasAccessories && !this.tabs.isEmpty() && this.isOverTabColumn(mouseX, mouseY)) {
@@ -849,9 +959,10 @@ public class GearscopeScreen extends AbstractContainerScreen<GearscopeMenu> {
         return this.isOver(mouseX, mouseY, relX, relY, this.layout.arrowWidth, this.layout.arrowHeight);
     }
 
+    /** Whether the mouse is over this area of the panel; never through the open purse window. */
     private boolean isOver(double mouseX, double mouseY, int relX, int relY, int width, int height) {
         double x = mouseX - this.leftPos;
         double y = mouseY - this.topPos;
-        return x >= relX && x < relX + width && y >= relY && y < relY + height;
+        return x >= relX && x < relX + width && y >= relY && y < relY + height && !this.purse.contains(x, y);
     }
 }

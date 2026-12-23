@@ -242,6 +242,9 @@ dependencies {
     compileOnly("dev.shadowsoffire:Placebo:${placebo_version}") {
         transitive = false
     }
+    // Phase 15: coin purse of Numismatic Overhaul, both NeoForge ports (same mod ID, different packages), compiled against only.
+    compileOnly "maven.modrinth:numismatic-overhaul-reforged-again:${numismatic_reforged_again_version}"
+    compileOnly "maven.modrinth:numismatic-overhaul-neoforged:${numismatic_neoforged_version}"
 }
 
 // This block of code expands all declared replace properties in the specified resource targets.

@@ -156,6 +156,10 @@ public final class LayoutLoader extends SimplePreparableReloadListener<JsonObjec
             readInt(cosmetic, "cosmetic_button", "x", v -> b.cosmeticButtonX = v, 0);
             readInt(cosmetic, "cosmetic_button", "y", v -> b.cosmeticButtonY = v, 0);
             readInt(cosmetic, "cosmetic_button", "size", v -> b.cosmeticButtonSize = v, 1);
+            JsonObject purseButton = this.section("purse_button");
+            readInt(purseButton, "purse_button", "x", v -> b.purseButtonX = v, 0);
+            readInt(purseButton, "purse_button", "y", v -> b.purseButtonY = v, 0);
+            readInt(purseButton, "purse_button", "size", v -> b.purseButtonSize = v, 1);
             JsonObject recipeButton = this.section("recipe_button");
             readInt(recipeButton, "recipe_button", "x", v -> b.recipeButtonX = v, 0);
             readInt(recipeButton, "recipe_button", "y", v -> b.recipeButtonY = v, 0);

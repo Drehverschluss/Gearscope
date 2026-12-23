@@ -21,6 +21,8 @@ import com.drehverschluss.gearscope.compat.accessorify.AccessorifyCompat;
 import com.drehverschluss.gearscope.compat.apotheosis.ApotheosisCompat;
 import com.drehverschluss.gearscope.compat.apothic.ApothicCompat;
 import com.drehverschluss.gearscope.compat.betterparty.BetterPartyCompat;
+import com.drehverschluss.gearscope.compat.numismatic.NumismaticClientCompat;
+import com.drehverschluss.gearscope.compat.numismatic.NumismaticCompat;
 import com.drehverschluss.gearscope.compat.polymorph.PolymorphCompat;
 import com.drehverschluss.gearscope.compat.quark.QuarkClientCompat;
 import com.drehverschluss.gearscope.compat.quark.QuarkCompat;
@@ -75,6 +77,9 @@ public class GearscopeClient {
         if (ModList.get().isLoaded(AccessorifyCompat.MOD_ID) && ModList.get().isLoaded(AccessoriesCompat.MOD_ID)) {
             AccessorifyCompat.initClient();
         }
+        if (ModList.get().isLoaded(NumismaticCompat.MOD_ID)) {
+            NumismaticClientCompat.initClient(modEventBus);
+        }
         if (ModList.get().isLoaded(ApotheosisCompat.MOD_ID)) {
             ApotheosisCompat.initClient();
         }
@@ -88,6 +93,11 @@ public class GearscopeClient {
         // Before the screen and other mods (Mouse Tweaks remembers drag starts on mouse down): a click on an
         // accessory slot's render toggle must never reach the slot.
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, GearscopeClient::onMousePressed);
+        // Before every other mod: over the open purse window the mouse belongs to the window alone.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, GearscopeClient::onPurseMousePressed);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, GearscopeClient::onPurseMouseReleased);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, GearscopeClient::onPurseMouseDragged);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, GearscopeClient::onPurseMouseScrolled);
         // Low priority: other listeners such as JEI's search field (which cancels the event) come first.
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, GearscopeKeyMappings::onScreenKeyPressed);
         NeoForge.EVENT_BUS.addListener(GearscopeReturn::onScreenOpening);
@@ -101,6 +111,31 @@ public class GearscopeClient {
     private static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
         if (event.getScreen() instanceof GearscopeScreen screen
                 && screen.clickRenderToggle(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onPurseMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() instanceof GearscopeScreen screen
+                && screen.pressPurseWindow(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onPurseMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (event.getScreen() instanceof GearscopeScreen screen && screen.releasePurseWindow(event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onPurseMouseDragged(ScreenEvent.MouseDragged.Pre event) {
+        if (event.getScreen() instanceof GearscopeScreen screen && screen.isPurseWindowDrag(event.getMouseButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onPurseMouseScrolled(ScreenEvent.MouseScrolled.Pre event) {
+        if (event.getScreen() instanceof GearscopeScreen screen && screen.blocksScroll(event.getMouseX(), event.getMouseY())) {
             event.setCanceled(true);
         }
     }

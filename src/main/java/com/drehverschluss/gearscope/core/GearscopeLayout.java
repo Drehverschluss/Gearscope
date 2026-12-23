@@ -80,6 +80,11 @@ public final class GearscopeLayout {
         public int cosmeticButtonY = 20;
         public int cosmeticButtonSize = 12;
 
+        // Coin purse button (only shown with Numismatic Overhaul), the counterpart of the cosmetic button.
+        public int purseButtonX = 228;
+        public int purseButtonY = 20;
+        public int purseButtonSize = 12;
+
         // Recipe selection button of Polymorph (only shown when it is installed and a recipe is ambiguous).
         public int recipeButtonX = 239;
         public int recipeButtonY = 215;
@@ -221,6 +226,9 @@ public final class GearscopeLayout {
     public final int cosmeticButtonX;
     public final int cosmeticButtonY;
     public final int cosmeticButtonSize;
+    public final int purseButtonX;
+    public final int purseButtonY;
+    public final int purseButtonSize;
     public final int recipeButtonX;
     public final int recipeButtonY;
     public final int recipeButtonSize;
@@ -310,6 +318,9 @@ public final class GearscopeLayout {
         this.cosmeticButtonX = b.cosmeticButtonX;
         this.cosmeticButtonY = b.cosmeticButtonY;
         this.cosmeticButtonSize = b.cosmeticButtonSize;
+        this.purseButtonX = b.purseButtonX;
+        this.purseButtonY = b.purseButtonY;
+        this.purseButtonSize = b.purseButtonSize;
         this.recipeButtonX = b.recipeButtonX;
         this.recipeButtonY = b.recipeButtonY;
         this.recipeButtonSize = b.recipeButtonSize;

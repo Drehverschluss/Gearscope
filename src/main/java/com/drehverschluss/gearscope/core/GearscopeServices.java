@@ -3,6 +3,7 @@ package com.drehverschluss.gearscope.core;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntSupplier;
+import javax.annotation.Nullable;
 
 /**
  * Holds the currently installed accessory slot source (set by the Accessories compat when present), the slot placer
@@ -13,6 +14,8 @@ public final class GearscopeServices {
     private static volatile AccessorySlotSource slotSource = AccessorySlotSource.EMPTY;
     private static volatile AccessorySlotPlacer slotPlacer = AccessorySlotPlacer.NONE;
     private static volatile IntSupplier openItemButton = () -> 1;
+    @Nullable
+    private static volatile CoinPurse coinPurse;
 
     private GearscopeServices() {
     }
@@ -52,5 +55,15 @@ public final class GearscopeServices {
 
     public static void setOpenItemButton(IntSupplier button) {
         openItemButton = button;
+    }
+
+    /** The coin purse of a supported Numismatic Overhaul port, or null without one. */
+    @Nullable
+    public static CoinPurse coinPurse() {
+        return coinPurse;
+    }
+
+    public static void setCoinPurse(CoinPurse purse) {
+        coinPurse = purse;
     }
 }

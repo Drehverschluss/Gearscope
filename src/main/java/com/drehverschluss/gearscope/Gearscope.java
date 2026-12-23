@@ -2,6 +2,7 @@ package com.drehverschluss.gearscope;
 
 import com.drehverschluss.gearscope.compat.accessories.AccessoriesCompat;
 import com.drehverschluss.gearscope.compat.inventorysorter.InventorySorterCompat;
+import com.drehverschluss.gearscope.compat.numismatic.NumismaticCompat;
 import com.drehverschluss.gearscope.compat.quark.QuarkCompat;
 import com.drehverschluss.gearscope.menu.GearscopeMenuOpener;
 import com.drehverschluss.gearscope.menu.GearscopeMenuTypes;
@@ -38,6 +39,9 @@ public class Gearscope {
         }
         if (ModList.get().isLoaded(QuarkCompat.MOD_ID)) {
             QuarkCompat.init();
+        }
+        if (ModList.get().isLoaded(NumismaticCompat.MOD_ID)) {
+            NumismaticCompat.init();
         }
     }
 
